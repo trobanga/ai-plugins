@@ -305,6 +305,36 @@ else
     report no "check prints warnings on stderr, not on stdout" "exit $CODE"$'\n'"stdout: $OUT"$'\n'"stderr: $ERR"
 fi
 
+# --- Test 24: pdf fetches the deck as a PDF into a file ---------------------
+reply '%PDF-1.7 fake'
+rm -f "$WORK/talk.pdf"
+OUT=$("$BC" pdf my-talk "$WORK/talk.pdf" 2>&1)
+CODE=$?
+SENT=$(cat "$ARGS")
+if grep -qx 'GET' "$ARGS" &&
+    grep -qx 'https://beamcast.example/api/v1/presentations/my-talk/pdf' "$ARGS" &&
+    grep -qx 'Accept: application/pdf' "$ARGS" &&
+    [[ "$(cat "$WORK/talk.pdf" 2>/dev/null)" == "%PDF-1.7 fake" ]] &&
+    [[ "$OUT" == *"$WORK/talk.pdf"* && "$CODE" == 0 ]]; then
+    report ok "pdf fetches the deck as a PDF into a file"
+else
+    report no "pdf fetches the deck as a PDF into a file" "exit $CODE"$'\n'"$SENT"$'\n'"$OUT"
+fi
+
+# --- Test 25: a refused pdf reports the status and leaves no file ------------
+# The server limits PDF builds (5 a minute for each deck owner) and answers
+# 429 above the limit.
+reply 'Too many new PDFs for this presenter. Try again in a minute.' 429
+rm -f "$WORK/talk.pdf"
+OUT=$("$BC" pdf my-talk "$WORK/talk.pdf" 2>&1)
+CODE=$?
+if [[ "$OUT" == *"429"* && "$OUT" == *"Too many new PDFs"* && "$CODE" == 1 ]] &&
+    [[ ! -e "$WORK/talk.pdf" ]]; then
+    report ok "a refused pdf reports the status and leaves no file"
+else
+    report no "a refused pdf reports the status and leaves no file" "exit $CODE"$'\n'"$OUT"
+fi
+
 echo
 echo "passed: $PASS  failed: $FAIL"
 [[ "$FAIL" == 0 ]]

@@ -27,6 +27,13 @@ Write the deck locally, prove it parses, then push it.
 3. **Fix** every line the check names, then check again. The completion criterion is a clean parse, not a plausible-looking file.
 4. **Read the warnings.** A deck that parses may carry warnings, which `check`, `push` and `new` print to stderr as `warning: line N: ...` (the API answers them as `warnings: [{line, message}]`). The one kind now says a plot's area is too small for its parts, so it is drawn smaller than the deck's text: give the `@plot` the area the message names, the least on the 1920x1080 slide that shows it at full size (often only higher or only wider), then check again; if it says no area on the slide does, simplify the plot. A warning blocks nothing, but a deck with one does not look as written.
 5. **Push** it: `bc.sh push <slug> <file>`. The save applies to a running session at once.
+6. **Look at it.** A clean parse does not say how the slides look. Run `bc.sh pdf <slug> <file>` and read the PDF. Each page is one slide at its last build step, so every block shows. Look for these faults and fix the source:
+   - A heading that breaks onto a second line. Make its `@area` wider, or shorten the heading.
+   - Text that is cut at the edge of its area, or areas that overlap.
+   - Two areas side by side whose text has different sizes. The editor shrinks the text of an area until it fits (`size=`), so an area that is too small gets smaller text than its neighbour.
+   - A picture or a plot that is too small to read.
+
+   Then push again and look again. The server limits the PDF builds of one deck owner to 5 a minute and 2 at a time. It keeps a PDF for each version of the deck, so a second request for an unchanged deck costs nothing.
 
 A push of a deck the parser refuses changes nothing and reports the line, so a failed push is safe. Checking first is still cheaper than pushing to find out.
 
@@ -41,6 +48,7 @@ A push of a deck the parser refuses changes nothing and reports the line, so a f
 | `push <slug> <file>` | Upload the deck source. |
 | `rename <slug> <title>` | Change the title. |
 | `rm <slug>` | Delete a presentation. |
+| `pdf <slug> [file]` | Download the deck as a PDF, one page per slide, to `<slug>.pdf` or the file. |
 | `images` | List your stored pictures. |
 | `image <file>` | Upload a picture and print its `/i/<id>` mark. |
 | `rm-image <id>` | Delete a stored picture. |
@@ -91,6 +99,7 @@ Each of these cost a previous session real time.
 - **`---` separates slides. `--` is a build mark.** They are different marks and one is not a typo of the other.
 - **Every image upload mints a new id.** There is no update-in-place.
 - **`/i/<id>` is a path into one Beamcast.** A deck carrying those marks draws nothing on a second instance.
+- **A PDF request can answer 429 or 503.** The server builds at most 5 new PDFs a minute for one deck owner (429, wait a minute) and 2 at a time (503, wait a few seconds). Do not loop on it.
 - **Rewording a poll question resets its votes,** because the poll id derives from the question text.
 - **`@palette` takes the deck owner's palettes.** Their own, and those shared with them through a circle as `<handle>/<name>`. A deck of someone else's, shared with you, takes its owner's, not yours, so `bc.sh palettes` is the list for your own decks only. A shared palette is read-only to you: `pull-palette`, `push-palette` and `rm-palette` act on your own palettes by plain name.
 

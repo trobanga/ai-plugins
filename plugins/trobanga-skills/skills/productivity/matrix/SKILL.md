@@ -1,6 +1,7 @@
 ---
 name: matrix
-description: Send messages to Matrix rooms through the matrix MCP server (send_message, list_rooms), with the "[claude]: " prefix on every message. Use before any call to mcp__matrix__send_message, and when the user asks to post, send, notify, report or write something to Matrix, a Matrix room, or a room by its label.
+description: >-
+  Send messages to Matrix rooms through the matrix MCP server (send_message, list_rooms), with the "[claude]: " prefix on every message. Use before any call to mcp__matrix__send_message, and when the user asks to post, send, notify, report or write something to Matrix, a Matrix room, or a room by its label.
 ---
 
 # Matrix messages

@@ -9,8 +9,23 @@
 
 printf '%s\n' "$@" >>"$ARGS"
 
-cat "$REPLY_BODY"
-printf '\n'
+# With `-o <file>`, curl writes the body to the file and prints only what
+# `-w` asks for, here the status code.
+out=""
+while [[ $# -gt 0 ]]; do
+    if [[ "$1" == "-o" ]]; then
+        out="$2"
+        break
+    fi
+    shift
+done
+
+if [[ -n "$out" ]]; then
+    cat "$REPLY_BODY" >"$out"
+else
+    cat "$REPLY_BODY"
+    printf '\n'
+fi
 cat "$REPLY_CODE"
 
 if [[ -f "$REPLY_BODY.next" ]]; then

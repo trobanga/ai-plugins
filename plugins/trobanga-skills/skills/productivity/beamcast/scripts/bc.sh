@@ -19,6 +19,7 @@ bc.sh — a client for the Beamcast JSON API.
   push <slug> <file>        upload the deck source
   rename <slug> <title>     change the title
   rm <slug>                 delete a presentation
+  pdf <slug> [file]         download the deck as a PDF, one page per slide (default <slug>.pdf)
   images                    list your stored pictures
   image <file>              upload a picture, print its /i/<id> mark
   rm-image <id>             delete a stored picture
@@ -114,6 +115,22 @@ pull)
     else
         printf '%s\n' "$BODY"
     fi
+    ;;
+pdf)
+    # A PDF is binary, so it goes to a file and not through BODY. A refusal
+    # (429 or 503 when the server builds too many PDFs) is text, so the file
+    # is read back for check_status and removed.
+    out="${3:-$2.pdf}"
+    STATUS="$("$CURL" -sS -X GET "$HOST/api/v1/presentations/$2/pdf" \
+        -H "Authorization: Bearer $BEAMCAST_TOKEN" \
+        -H "Accept: application/pdf" \
+        -o "$out" -w '%{http_code}')"
+    if [[ "$STATUS" != 2* ]]; then
+        BODY="$(cat "$out" 2>/dev/null || true)"
+        rm -f "$out"
+        check_status
+    fi
+    echo "wrote $out"
     ;;
 image)
     # The store takes the raw bytes as the body. A multipart form does not
