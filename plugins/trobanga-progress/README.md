@@ -38,6 +38,18 @@ Both tools are deferred: a model loads them with `ToolSearch` first.
 Cost is a rough estimate from token counts and a built-in price table (`PRICES` in
 `hooks/register.tsx`), not a bill.
 
+## lgtm
+
+On each call of `progress` or `step`, the mod also runs `lgtm progress` and
+writes one JSON object to its standard input: `kind` (`progress` or `step`),
+`session_id`, `cwd` (the directory of the session), `agent_id` and
+`agent_type` for a subagent, and `input`, the arguments of the call as the
+model sent them. The section "Progress of an agent" in the README of `lgtm`
+describes the format. The tool does not wait for `lgtm`, and
+its answer does not change. The mod stops `lgtm` after 3 seconds and does not
+send a call longer than 64 KiB. Without `lgtm` on `PATH`, or when it fails,
+nothing happens.
+
 ## Input limits
 
 Tool input comes from the model, so the mod checks it. A field of the wrong

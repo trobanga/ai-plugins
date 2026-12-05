@@ -105,6 +105,31 @@ export const ratio = (f: Flow): number => (f.isFinished ? 1 : PHASES.indexOf(f.p
 
 export const label = (f: Flow): string => (f.isFinished ? 'done' : `${f.phase} ${PHASES.indexOf(f.phase) + 1}/${PHASES.length}`)
 
+// What `lgtm progress` reads on stdin; see "Progress of an agent" in the lgtm README.
+export type LgtmContext = { cwd: string; sessionId?: string; agentId?: string; agentType?: string }
+
+// The tool's own arguments: the event without the fields the engine adds to it.
+export const argsOf = (e: Record<string, unknown>): Record<string, unknown> => {
+  const { tool: _tool, tool_use_id: _id, agentId: _agent, requestMeta: _meta, ...args } = e
+  return args
+}
+
+// `lgtm progress` refuses a longer input; it does not cut it.
+export const MAX_LGTM_BYTES = 64 * 1024
+
+// The JSON for `lgtm progress`, or undefined when it is longer than lgtm reads. Empty ids are left out.
+export const lgtmReport = (kind: 'progress' | 'step', input: unknown, ctx: LgtmContext): string | undefined => {
+  const json = JSON.stringify({
+    kind,
+    ...(ctx.sessionId ? { session_id: ctx.sessionId } : {}),
+    cwd: ctx.cwd,
+    ...(ctx.agentId ? { agent_id: ctx.agentId } : {}),
+    ...(ctx.agentType ? { agent_type: ctx.agentType } : {}),
+    input,
+  })
+  return new TextEncoder().encode(json).length > MAX_LGTM_BYTES ? undefined : json
+}
+
 export const MAX_STEPS = 100
 
 export type StepState = { stepDone?: number; stepTotal?: number; stepNote?: string }

@@ -6,9 +6,11 @@ import type { AgentRun, Flow, Panel, PlannedTask } from '../types'
 import {
   AGENTS,
   applyStep,
+  argsOf,
   fitText,
   isNewFlow,
   label,
+  lgtmReport,
   merge,
   parseProgress,
   PHASES,
@@ -26,6 +28,8 @@ const panel = atom({ plugin: 'trobanga-progress', key: 'panel' } as const, {
   autoOpenedFor: '',
 })
 const now = atom({ plugin: 'trobanga-progress', key: 'now' } as const, 0)
+// The session's directory, kept from session.start: lgtm maps it to a worktree.
+const sessionCwd = atom({ plugin: 'trobanga-progress', key: 'cwd' } as const, '')
 
 const TOOL = 'mcp__trobanga-progress__progress'
 const STEP_TOOL = 'mcp__trobanga-progress__step'
@@ -34,6 +38,7 @@ const ACCENT = '#8f8cf4'
 const DONE = '#5fbf8f'
 const MAX_RUNS = 200
 const MAX_DESCRIPTION = 120
+const LGTM_TIMEOUT_MS = 3000
 
 const S = {
   pane: 'Agents',
@@ -487,9 +492,25 @@ async function autoOpen($: EngineInterface, key: string): Promise<void> {
   void $.ui.open({ id: PANE, title: S.pane })
 }
 
+// Sends a call of the progress or step tool to `lgtm progress`. The caller does not wait,
+// and every error is dropped: without lgtm the bar works as before.
+async function forward($: EngineInterface, kind: 'progress' | 'step', e: Record<string, unknown>, agentId?: string): Promise<void> {
+  try {
+    const cwd = (await read($, sessionCwd)) || (await $.session.cwd())
+    const sessionId = await $.session.id().catch(() => undefined)
+    const agentType = agentId ? (await read($, agents)).find(a => a.agentId === agentId)?.type : undefined
+    const stdin = lgtmReport(kind, argsOf(e), { cwd, sessionId, agentId, agentType })
+    if (stdin === undefined) return
+    await $.process.run(['lgtm', 'progress'], { stdin, timeoutMs: LGTM_TIMEOUT_MS })
+  } catch {
+    // lgtm is missing, failed or timed out.
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    await update($, sessionCwd, () => e.cwd)
     await $.tool.register({
       name: 'progress',
       description:
@@ -567,6 +588,7 @@ export const register: Register = on => {
       await update($, agents, list => list.filter(a => a.status === 'running'))
     }
     const next = await update($, flow, p => merge(p, input))
+    void forward($, 'progress', e, e.agentId)
     if (next && input.tasks?.length) await autoOpen($, next.title)
     return { result: next ? `ok: ${label(next)}` : 'ok' }
   })
@@ -574,8 +596,13 @@ export const register: Register = on => {
   // A worker's own progress: the call runs in the worker's loop, so agentId names it.
   on('tool.call', { tool: STEP_TOOL }, async ($, e) => {
     const agentId = e.agentId
-    if (!agentId) return { result: 'ignored: only subagents report steps' }
+    if (!agentId) {
+      // lgtm takes a step of the main loop as the step of the session.
+      void forward($, 'step', e)
+      return { result: 'ignored: only subagents report steps' }
+    }
     await update($, agents, list => list.map(a => (a.agentId === agentId ? { ...a, ...applyStep(a, e) } : a)))
+    void forward($, 'step', e, agentId)
     return { result: 'ok' }
   })
 

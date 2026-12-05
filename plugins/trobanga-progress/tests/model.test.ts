@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { applyStep, fitText, MAX_NOTE, MAX_STEPS, MAX_TASKS, MAX_TITLE, label, merge, parseProgress, ratio, roleOf } from '../hooks/model'
+import { applyStep, fitText, lgtmReport, MAX_LGTM_BYTES, MAX_NOTE, MAX_STEPS, MAX_TASKS, MAX_TITLE, label, merge, parseProgress, ratio, roleOf } from '../hooks/model'
 
 describe('fitText', () => {
   test('cuts a very long title to the width in linear time', () => {
@@ -115,5 +115,30 @@ describe('applyStep', () => {
     const s = applyStep({}, { done: 2, total: 1e9, note: 'n'.repeat(500) })
     expect(s.stepTotal).toBe(MAX_STEPS)
     expect(s.stepNote?.length).toBe(MAX_NOTE)
+  })
+})
+
+describe('lgtmReport', () => {
+  const bytes = (s: string): number => new TextEncoder().encode(s).length
+  // A step whose note makes the JSON exactly `size` bytes long.
+  const sized = (size: number): string | undefined => {
+    const base = bytes(lgtmReport('step', { note: '' }, { cwd: '/w' }) ?? '')
+    return lgtmReport('step', { note: 'x'.repeat(size - base) }, { cwd: '/w' })
+  }
+
+  test('keeps a report of exactly 64 KiB', () => {
+    expect(bytes(sized(MAX_LGTM_BYTES) ?? '')).toBe(65536)
+  })
+
+  test('drops a report one byte longer than 64 KiB', () => {
+    expect(sized(MAX_LGTM_BYTES + 1)).toBeUndefined()
+  })
+
+  test('counts UTF-8 bytes, not characters', () => {
+    expect(lgtmReport('step', { note: 'ä'.repeat(40_000) }, { cwd: '/w' })).toBeUndefined()
+  })
+
+  test('leaves out empty ids', () => {
+    expect(JSON.parse(lgtmReport('progress', {}, { cwd: '/w', sessionId: '', agentId: '' }) ?? '')).toEqual({ kind: 'progress', cwd: '/w', input: {} })
   })
 })

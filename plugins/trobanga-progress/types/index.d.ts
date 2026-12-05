@@ -52,6 +52,7 @@ declare module 'claude-code' {
       agents: AgentRun[]
       panel: Panel
       now: number
+      cwd: string
     }
   }
 }
