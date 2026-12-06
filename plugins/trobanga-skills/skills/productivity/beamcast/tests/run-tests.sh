@@ -335,6 +335,59 @@ else
     report no "a refused pdf reports the status and leaves no file" "exit $CODE"$'\n'"$OUT"
 fi
 
+# --- Test 26: print reads the print page as HTML ----------------------------
+reply '<html>deck</html>'
+OUT=$("$BC" print my-talk 2>/dev/null)
+CODE=$?
+SENT=$(cat "$ARGS")
+if grep -qx 'GET' "$ARGS" &&
+    grep -qx 'https://beamcast.example/api/v1/presentations/my-talk/print' "$ARGS" &&
+    grep -qx 'Accept: text/html' "$ARGS" &&
+    [[ "$OUT" == *"<html>deck</html>"* && "$CODE" == 0 ]]; then
+    report ok "print reads the print page as HTML"
+else
+    report no "print reads the print page as HTML" "exit $CODE"$'\n'"$SENT"$'\n'"$OUT"
+fi
+
+# --- Test 27: usage shows each number beside its limit -----------------------
+reply '{"pictures":{"bytes":1200,"limit_bytes":5000},"presentations":{"count":3,"limit":null}}'
+OUT=$("$BC" usage 2>&1)
+CODE=$?
+if grep -qx 'https://beamcast.example/api/v1/usage' "$ARGS" &&
+    [[ "$OUT" == *"1200 of 5000 bytes"* && "$OUT" == *"3 (no limit)"* && "$CODE" == 0 ]]; then
+    report ok "usage shows each number beside its limit"
+else
+    report no "usage shows each number beside its limit" "exit $CODE"$'\n'"$OUT"
+fi
+
+# --- Test 28: version needs no token and sends none --------------------------
+reply '{"version":"0.36.0"}'
+OUT=$(env -u BEAMCAST_TOKEN "$BC" version 2>&1)
+CODE=$?
+SENT=$(cat "$ARGS")
+if grep -qx 'https://beamcast.example/api/version' "$ARGS" &&
+    ! grep -q 'Authorization' "$ARGS" &&
+    [[ "$OUT" == "0.36.0" && "$CODE" == 0 ]]; then
+    report ok "version needs no token and sends none"
+else
+    report no "version needs no token and sends none" "exit $CODE"$'\n'"$SENT"$'\n'"$OUT"
+fi
+
+# --- Test 29: a refused pdf leaves a file that is already there --------------
+# The answer goes to a temporary file first, so a refusal does not destroy
+# the PDF of the build before it.
+reply 'Too many new PDFs for this presenter. Try again in a minute.' 429
+printf 'old pdf' >"$WORK/talk.pdf"
+OUT=$("$BC" pdf my-talk "$WORK/talk.pdf" 2>&1)
+CODE=$?
+LEFT=$(ls "$WORK" | grep -c '^talk\.pdf')
+if [[ "$OUT" == *"429"* && "$CODE" == 1 && "$LEFT" == 1 ]] &&
+    [[ "$(cat "$WORK/talk.pdf")" == "old pdf" ]]; then
+    report ok "a refused pdf leaves a file that is already there"
+else
+    report no "a refused pdf leaves a file that is already there" "exit $CODE"$'\n'"$OUT"$'\n'"files: $LEFT"
+fi
+
 echo
 echo "passed: $PASS  failed: $FAIL"
 [[ "$FAIL" == 0 ]]

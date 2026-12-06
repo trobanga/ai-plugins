@@ -19,6 +19,7 @@ bc.sh — a client for the Beamcast JSON API.
   push <slug> <file>        upload the deck source
   rename <slug> <title>     change the title
   rm <slug>                 delete a presentation
+  print <slug> [file]       read the print page as HTML (to stdout or a file)
   pdf <slug> [file]         download the deck as a PDF, one page per slide (default <slug>.pdf)
   images                    list your stored pictures
   image <file>              upload a picture, print its /i/<id> mark
@@ -27,6 +28,8 @@ bc.sh — a client for the Beamcast JSON API.
   pull-palette <name> [file]  download a palette as JSON
   push-palette <file>       create or replace the palette a JSON file names
   rm-palette <name>         delete one of your palettes
+  usage                     show your storage usage and its limits
+  version                   show the version of the instance (needs no token)
 
 BEAMCAST_TOKEN holds the API token. BEAMCAST_HOST overrides the host.
 TEXT
@@ -38,7 +41,9 @@ if [[ $# == 0 || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     exit 2
 fi
 
-if [[ -z "${BEAMCAST_TOKEN:-}" ]]; then
+# The version endpoint stands outside the token check: a client reads it
+# before it has a token.
+if [[ -z "${BEAMCAST_TOKEN:-}" && "${1:-}" != "version" ]]; then
     echo "set BEAMCAST_TOKEN to your Beamcast API token" >&2
     exit 2
 fi
@@ -46,10 +51,10 @@ fi
 # Send one request and split the answer: the body into BODY, the HTTP status
 # code into STATUS. curl prints the code on a line of its own at the end.
 send() {
-    local method="$1" path="$2" answer
+    local method="$1" path="$2" answer auth=()
     shift 2
-    answer="$("$CURL" -sS -X "$method" "$HOST$path" \
-        -H "Authorization: Bearer $BEAMCAST_TOKEN" \
+    [[ -z "${BEAMCAST_TOKEN:-}" ]] || auth=(-H "Authorization: Bearer $BEAMCAST_TOKEN")
+    answer="$("$CURL" -sS -X "$method" "$HOST$path" ${auth[@]+"${auth[@]}"} \
         -w '\n%{http_code}' "$@")"
     STATUS="${answer##*$'\n'}"
     BODY="${answer%$'\n'*}"
@@ -116,22 +121,6 @@ pull)
         printf '%s\n' "$BODY"
     fi
     ;;
-pdf)
-    # A PDF is binary, so it goes to a file and not through BODY. A refusal
-    # (429 or 503 when the server builds too many PDFs) is text, so the file
-    # is read back for check_status and removed.
-    out="${3:-$2.pdf}"
-    STATUS="$("$CURL" -sS -X GET "$HOST/api/v1/presentations/$2/pdf" \
-        -H "Authorization: Bearer $BEAMCAST_TOKEN" \
-        -H "Accept: application/pdf" \
-        -o "$out" -w '%{http_code}')"
-    if [[ "$STATUS" != 2* ]]; then
-        BODY="$(cat "$out" 2>/dev/null || true)"
-        rm -f "$out"
-        check_status
-    fi
-    echo "wrote $out"
-    ;;
 image)
     # The store takes the raw bytes as the body. A multipart form does not
     # work: its envelope is not a picture.
@@ -179,6 +168,53 @@ rm)
     send DELETE "/api/v1/presentations/$2"
     check_status
     echo "deleted $2"
+    ;;
+print)
+    # The print page is HTML, the same page the PDF is printed from. It is
+    # text, so it goes through BODY like the source does.
+    send GET "/api/v1/presentations/$2/print" -H "Accept: text/html"
+    check_status
+    if [[ -n "${3:-}" ]]; then
+        printf '%s\n' "$BODY" >"$3"
+        echo "wrote $3" >&2
+    else
+        printf '%s\n' "$BODY"
+    fi
+    ;;
+pdf)
+    # A PDF is binary, so it goes to a file and not through BODY. It goes to
+    # a temporary file beside the target first, and only a 2xx answer moves it
+    # onto the target: a refusal (429 or 503 when the server builds too many
+    # PDFs) or a failed curl leaves a file that is already there as it was.
+    # The refusal is text, so the temporary file is read back for check_status.
+    out="${3:-$2.pdf}"
+    tmp="$(mktemp "$out.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    STATUS="$("$CURL" -sS -X GET "$HOST/api/v1/presentations/$2/pdf" \
+        -H "Authorization: Bearer $BEAMCAST_TOKEN" \
+        -H "Accept: application/pdf" \
+        -o "$tmp" -w '%{http_code}')"
+    if [[ "$STATUS" != 2* ]]; then
+        BODY="$(cat "$tmp" 2>/dev/null || true)"
+        check_status
+    fi
+    # mktemp makes the file private; the PDF gets the mode a new file gets.
+    chmod "$(printf '%03o' $((0666 & ~$(umask))))" "$tmp"
+    mv "$tmp" "$out"
+    echo "wrote $out"
+    ;;
+usage)
+    send GET /api/v1/usage
+    check_status
+    jq -r '"pictures\t\(.pictures.bytes)" +
+            (if .pictures.limit_bytes then " of \(.pictures.limit_bytes) bytes" else " bytes (no limit)" end),
+        "presentations\t\(.presentations.count)" +
+            (if .presentations.limit then " of \(.presentations.limit)" else " (no limit)" end)' <<<"$BODY"
+    ;;
+version)
+    send GET /api/version
+    check_status
+    jq -r '.version' <<<"$BODY"
     ;;
 rm-image)
     # Nothing sweeps the store, and a slide that names a deleted picture

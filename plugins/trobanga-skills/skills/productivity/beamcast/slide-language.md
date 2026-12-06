@@ -9,6 +9,7 @@ The language is a closed set. A mark it does not know is an error with a line nu
 - A line that is exactly `---` separates slides. A run of such lines is one separator, and a run before the first slide opens no slide: `---`, `A`, `---`, `---`, `B` is two slides. A separator opens a slide when a line follows it. Text that is blank as a whole and holds no separator, and a deck header alone, have no slide, and a deck with no slide cannot be saved.
 - If line 1 is `@deck`, everything up to the first `---` is the **deck header**. Otherwise slide 1 starts at the top of the file.
 - Inside a slide, a line that starts with `@` opens a **directive block**. The block holds every following line up to the next directive or the slide end.
+- A chunk (the lines between two `---`) whose first non-blank line is `@glossary` is the **glossary section**, not a slide. It starts at `@glossary` as the first non-blank line after a `---` or at the start of the body, and ends at the next `---` or at the end of the file. It may stand before the first slide, between two slides or after the last slide. It has no number and does not change the numbers of the slides.
 
 ## Directives
 
@@ -19,6 +20,9 @@ The language is a closed set. A mark it does not know is an error with a line nu
 | `@palette <name>` | header only | `slate`, `ember`, `ocean`, `mono`, a palette of the deck owner's own, or `<handle>/<name>`, one shared with the deck owner through a circle. |
 | `@font /f/<slug>` | header only | The font family slides draw their text in. An unknown or deleted family draws the default fonts. |
 | `@code-font /f/<slug>` | header only | The font family code is drawn in. |
+| `@section-label x y w h [align=..] [size=..]` | header only | Where the name of the current section is drawn on each slide of a section. See Sections. |
+| `@section <name>` | slide | Opens a section: a named group of slides up to the slide before the next `@section`. The lines below stay the slide's content. |
+| `@glossary` | first line of a chunk of its own | Opens the glossary section: one entry on each line, `Form, Form: Definition`. Not a slide. See Glossary. |
 | `@area x y w h [align=..] [size=..]` | slide | A text area. Marked text follows it. |
 | `@poll x y w h [cols=N] [picks=N]` | slide | A question line, then an option list, in `N` columns if `cols=N` is given. A voter picks one option, or up to `N` if `picks=N` is given. |
 | `@prompt x y w h [cols=N]` | slide | One line of text that asks the audience for one sentence, which the slide shows live as answers arrive, in `N` columns if `cols=N` is given. |
@@ -66,12 +70,29 @@ One line is one block. A block mark claims the start of a line and needs the spa
 | `# ` | Heading. |
 | `## ` | Second-level heading: a subtitle, or a heading per column. Smaller than `# `, larger than body text. `### ` is an error. |
 | `- ` | Bullet. Adjacent bullets render as one list. |
+| `1. ` | Numbered item: one to nine digits, a dot and a space. Adjacent numbered items render as one numbered list. See below. |
 | `> ` | Quote. |
 | `![alt](url)` | Image. It takes the whole line. |
 | ```` ``` ```` or ```` ```elixir ```` alone on a line | Opens a code block, which runs to the next line of ```` ``` ```` alone. |
 | anything else | A plain line. |
 
 A blank line renders nothing. A gap the slide needs belongs to a second `@area`.
+
+### Numbered lists
+
+A line that starts with a number, a dot and a space (`1. `, `12. `) is a numbered item. The number is one to nine ASCII digits and the space a plain space; `1.` alone, `1.x`, `1)` and a tab behind the dot stay plain text.
+
+```
+@area 120 80 800 400
+# Steps
+3. unpack
+4. build
+5. ship
+```
+
+The number of the first item sets where the list starts, as in CommonMark: this list counts 3, 4, 5. The numbers of the later items are not read. A list is the items that stand next to each other. A blank line between items keeps the list, and so does a build mark `--`. A block of another kind ends it, a bullet too, and the next numbered item starts a new list at its own number.
+
+There is no escape for it: a line that starts with `<n>. ` is an item. To print a year at the start of a line, put a word before it. An indented `1. ` is an item like any other; nothing nests.
 
 ## Inline marks
 
@@ -111,7 +132,7 @@ Supervisor.start_link(children, strategy: :one_for_one)
 
 ## Builds
 
-A line of exactly `--` inside an area body is a **build mark**. It holds back everything below it until the presenter advances.
+A line of `--` alone, or `--` and a number such as `-- 2`, inside an area body is a **build mark**. It holds back everything below it until the presenter advances.
 
 ```
 @area 120 80 800 400
@@ -121,7 +142,24 @@ A line of exactly `--` inside an area body is a **build mark**. It holds back ev
 - crashes stay local
 ```
 
-The slide arrives at step 0 with the heading and the first bullet. One right arrow adds the second bullet. One step counter serves the whole slide, so two areas that each carry a build mark advance together.
+The slide arrives at step 0 with the heading and the first bullet. One right arrow adds the second bullet. A build mark between the items of a numbered list keeps the list and its count.
+
+One step counter serves the whole slide. Every build mark has a number: a bare `--` takes the number of the mark above it in its area plus 1 (the first is 1), and `-- 3` names its number. The slide shows the numbers of all its areas in ascending order, one keypress each; a gap adds no keypress (1, 3 and 7 give three keypresses), and the same number shows on the same keypress in any area. So two areas with bare marks advance together, and numbers let two areas take turns:
+
+```
+@area 120 80 800 400
+# Left
+-- 1
+- first
+-- 3
+- third
+@area 1000 80 800 400
+# Right
+-- 2
+- second
+```
+
+The number is a positive whole number after `--` and a space; `-- 0`, `-- 02` and `-- x` are errors, and so is a number lower than one above it in the same area. A plain line that starts with `-- ` needs `\--`.
 
 Every step holds at least one block: a `--` with nothing below it before the next `--` or the area end is an error, because that keypress would change nothing. A `--` on an area's first line is fine and means the area arrives on the first press.
 
@@ -179,6 +217,49 @@ An optional word after the reference sets the fit: `cover` (the default) fills t
 ## Templates
 
 `@template <name> <version>` in the deck header is the stamp of a template the header lines were copied from, for example `@template acme 3`. It is information only: the parser accepts it, draws nothing from it, and checks it against no stored template; the templates page can update a deck whose stamp is behind its template, rewriting the copied lines and the stamp. Leave it where it is, at most once, and never on a slide.
+
+## Sections
+
+A `@section <name>` line on a slide opens a **section**: a named group of slides. The section holds that slide and every slide after it, up to the slide before the next `@section`. Slides before the first one are in no section. Two `@section` lines with the same name open two sections.
+
+```beamcast
+@deck
+@section-label 120 20 800 50 size=0.6
+---
+@section Why Elixir?
+# Why Elixir?
+---
+Processes are cheap.
+```
+
+`@section` owns its line, so the lines below it stay the slide's content. The name is the rest of the line, trimmed, plain text, 1 to 80 characters. A slide holds at most one `@section`, and it may stand on a `@page` slide too. It belongs on a slide, not in the header.
+
+`@section-label x y w h [align=..] [size=..]` in the deck header draws the name of the current section on each slide of a section, in the box it names. It takes the coordinates, attributes and defaults of `@area`, owns its line, and belongs in the header alone, at most once. Without it nothing is drawn, and the sections show only in the slide lists and the editor. A `@page` slide and a slide before the first `@section` carry no label.
+
+A slide action keeps the sections right: a moved slide takes its `@section` line with it, a duplicate has none and so joins the section of the original, and deleting the slide that opens a section deletes the section. A deck with no `@section` and no `@section-label` is unchanged.
+
+## Glossary
+
+A **glossary** gives the audience the definition of a word on a slide. On the audience view and the presenter view, each word of the glossary on the current slide is marked, and a pointer over it or a tap on it shows the definition. The editor's preview, the print page and the PDF show no marks.
+
+```beamcast
+# Spectral theory
+Every Hilbert space has an orthonormal basis.
+---
+@glossary
+Hilbert space, Hilbert spaces: A complete inner-product space.
+Eigenwert, Eigenwerte, Eigenwerts: Ein Skalar λ mit Av = λv.
+std::vector: A container of the C++ standard library.
+---
+# The spectrum
+An operator on a Hilbert space can have no Eigenwert.
+```
+
+The glossary is a section of its own, not a slide: the chunk whose first non-blank line is `@glossary`, alone on its line. Write `---` before it, unless it starts the body, and `---` after it, unless it ends the file. Its position is free (before the first slide, between two slides, after the last slide), and it does not change the slide numbers. A deck holds at most one.
+
+An entry is one line, `Form, Form: Definition`. The line is cut at the first colon that a space follows or that ends the line, so `std::vector: …` has the form `std::vector`. The forms are separated by a comma and a space, so `1,3-Butadiene` is one form. The definition is plain text on that line. Blank lines are allowed; every other line must be an entry. Limits: 200 entries, 8 forms in an entry, 80 characters in a form, 400 in a definition, and a form stands once in the glossary, without regard to case.
+
+A word is marked when it is equal to a form without regard to case, as a whole word (`Eigenwert` does not match in `Eigenwerte`; a hyphen ends a word), at each place where it stands. There is no rule for inflected forms: list each form. Words are marked in headings, paragraphs, bullets, numbered items and quotes, also inside strong, emphasis and highlight. Words in a link, in code, in a poll, a prompt, a plot or the notes are not marked.
 
 ## The invitation
 
@@ -290,14 +371,14 @@ Which BEAM language do you use?
 5. A `@poll` without a question or with fewer than two options.
 6. A `@page` that shares its slide with other content.
 7. A second `@background` on one slide or in the header.
-8. A `@deck` anywhere but line 1, or any line in the header other than `@background`, `@palette`, `@template`, `@font` or `@code-font`.
+8. A `@deck` anywhere but line 1, or any line in the header other than `@background`, `@palette`, `@template`, `@font`, `@code-font` or `@section-label`.
 9. Two polls with the same derived id.
 10. A non-blank line below the url line of a `@video`.
 11. A line in a `@poll` body that is neither the question nor a `-` option.
 12. A heading below the second level, such as `### `, a line that starts with `##` and no space, or a `## ` with no text.
 13. An inline mark that opens at the start of a word and never closes on its line, or one that opens inside another mark and closes outside it.
 14. A line that starts with `![` and is not a whole `![alt](url)`.
-15. A build mark with no block below it.
+15. A build mark with no block below it, one whose number is not a positive whole number, or one whose number is lower than one above it in its area.
 16. A `@palette` that names neither a built-in palette nor one of the deck owner's nor one shared with the deck owner, a second one, or one on a slide.
 17. A non-blank line below a `@qr`.
 18. A `@template` without a name and a positive version, a second one in the header, or one on a slide.
@@ -307,6 +388,10 @@ Which BEAM language do you use?
 22. A `@plot` with an empty body, a body that is not one JSON object, a duplicate key, an unknown key, a missing required key, a value of the wrong type, a `field` no row holds, a string in a quantitative field, more than 2000 rows, a `data.name` that is not `poll:` and the id of a poll in the deck or that stands beside `values` or `sequence`, a bar without one name axis and one quantitative axis, a bar with `color`, a repeated name on a bar, a line or point with a y that is not quantitative, a `color` that is not nominal, a fifth series, a `scale` on a name axis, a bad `sequence` or `transform` step, an expression outside the language, an `as` name over 64 characters, or a deck over 100 000 computed rows or 20 MB of markup. Each error names the line of the key or value at fault.
 23. A `@prompt` with no text line, a second non-blank line in its body, a `cols` that is not a positive whole number or another attribute, or two prompts of one derived id.
 24. A `picks=` or `cols=` on a `@poll` that is not a positive whole number, or a `picks=` on a `@prompt` (BC-68).
+25. A `@section` with no name, with a name over 80 characters, or a second one on a slide; a `@section` in the header is a stray line (BC-102).
+26. A `@section-label` with coordinates or attributes an `@area` refuses, a second one in the header, or one on a slide (BC-102).
+27. A `@glossary` that is not the first non-blank line of a chunk (in the header, or on a slide below another line), a second glossary section, or text after `@glossary` on its line (BC-106).
+28. A line of the glossary section that is not `Form, Form: Definition`: no colon that a space follows, an empty form, no definition, a directive, a build mark or a code block; a form over 80 characters, a definition over 400, more than 8 forms in an entry, more than 200 entries; or a form that the glossary holds twice, without regard to case (BC-106).
 
 ## Worked example
 

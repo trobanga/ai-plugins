@@ -13,7 +13,7 @@ The parser refuses a deck it does not understand and names the line. Never guess
 
 `scripts/bc.sh` talks to the API. It needs `curl` and `jq`.
 
-- `BEAMCAST_TOKEN` holds the API token. Without it the script stops before any request.
+- `BEAMCAST_TOKEN` holds the API token. Without it the script stops before any request, except `version`, which needs no token.
 - `BEAMCAST_HOST` overrides the host. It defaults to `https://beamcast.trobanga.de`.
 
 If `BEAMCAST_TOKEN` is unset, stop and ask the user to export it. Do not read it out of a project file.
@@ -27,7 +27,7 @@ Write the deck locally, prove it parses, then push it.
 3. **Fix** every line the check names, then check again. The completion criterion is a clean parse, not a plausible-looking file.
 4. **Read the warnings.** A deck that parses may carry warnings, which `check`, `push` and `new` print to stderr as `warning: line N: ...` (the API answers them as `warnings: [{line, message}]`). The one kind now says a plot's area is too small for its parts, so it is drawn smaller than the deck's text: give the `@plot` the area the message names, the least on the 1920x1080 slide that shows it at full size (often only higher or only wider), then check again; if it says no area on the slide does, simplify the plot. A warning blocks nothing, but a deck with one does not look as written.
 5. **Push** it: `bc.sh push <slug> <file>`. The save applies to a running session at once.
-6. **Look at it.** A clean parse does not say how the slides look. Run `bc.sh pdf <slug> <file>` and read the PDF. Each page is one slide at its last build step, so every block shows. Look for these faults and fix the source:
+6. **Look at it.** A clean parse does not say how the slides look. Run `bc.sh pdf <slug>` and read the `<slug>.pdf` it writes. Each page is one slide at its last build step, so every block shows. Look for these faults and fix the source:
    - A heading that breaks onto a second line. Make its `@area` wider, or shorten the heading.
    - Text that is cut at the edge of its area, or areas that overlap.
    - Two areas side by side whose text has different sizes. The editor shrinks the text of an area until it fits (`size=`), so an area that is too small gets smaller text than its neighbour.
@@ -48,6 +48,7 @@ A push of a deck the parser refuses changes nothing and reports the line, so a f
 | `push <slug> <file>` | Upload the deck source. |
 | `rename <slug> <title>` | Change the title. |
 | `rm <slug>` | Delete a presentation. |
+| `print <slug> [file]` | Read the print page of a deck as HTML, to stdout or the file. |
 | `pdf <slug> [file]` | Download the deck as a PDF, one page per slide, to `<slug>.pdf` or the file. |
 | `images` | List your stored pictures. |
 | `image <file>` | Upload a picture and print its `/i/<id>` mark. |
@@ -56,6 +57,8 @@ A push of a deck the parser refuses changes nothing and reports the line, so a f
 | `pull-palette <name> [file]` | Download a palette as JSON. |
 | `push-palette <file>` | Create or replace the palette the JSON file names. |
 | `rm-palette <name>` | Delete one of your palettes. |
+| `usage` | Show how many bytes of pictures and how many presentations you keep, each beside its limit. |
+| `version` | Show the version of the instance. It needs no token. |
 
 Ask the user before `rm`, `rm-image` or `rm-palette`. Nothing sweeps and nothing restores.
 
@@ -97,6 +100,7 @@ Each of these cost a previous session real time.
 - **A deck the parser refuses never reaches the column.** `push` and `new` both parse first. A refusal is the whole story: read the line number it gives you.
 - **`rename` changes the title and nothing else.** The endpoint reads the title alone and answers 200 to any other field, having ignored it. To change the deck, push the source.
 - **`---` separates slides. `--` is a build mark.** They are different marks and one is not a typo of the other.
+- **`@glossary` opens a section, not a slide.** It needs a `---` before it and after it, unless it starts the body or ends the file, and it has no slide number. One entry on each line, `Form, Form: Definition`; list each inflected form.
 - **Every image upload mints a new id.** There is no update-in-place.
 - **`/i/<id>` is a path into one Beamcast.** A deck carrying those marks draws nothing on a second instance.
 - **A PDF request can answer 429 or 503.** The server builds at most 5 new PDFs a minute for one deck owner (429, wait a minute) and 2 at a time (503, wait a few seconds). Do not loop on it.
