@@ -32,7 +32,7 @@ from the config, from a guess you stated, or from the user's answer.
 - `references/trackers/{TRACKER}.md`
 - `references/forges/{FORGE}.md`
 
-The tracker adapter defines seven operations; this skill uses **T1**–**T5** (T6 and T7, create issue and link blocking, serve the skills that file issues):
+The tracker adapter defines up to eight operations; this skill uses **T1**–**T5** (T6 to T8, create issue, link blocking and list labels, serve the skills that file issues):
 
 | | Operation |
 |---|---|

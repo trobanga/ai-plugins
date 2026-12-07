@@ -91,3 +91,7 @@ and the parent's id as the parent. It returns the new identifier and URL.
 `$BLOCKER` blocks `$ID`, both already filed: `linear:update_issue` on `$ID`, adding `$BLOCKER`
 to its blocked-by relations. If no tool sets issue relations, append the line
 `Blocked by $BLOCKER` to the description of `$ID` instead, and say that the link is text only.
+
+## T8 — List labels
+
+`linear:list_issue_labels` for the team that T6 uses.

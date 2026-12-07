@@ -62,3 +62,8 @@ The new id and the file path are the result.
 `$BLOCKER` blocks `$ID`, both already filed: in the file of `$ID`, replace the `None — can
 start immediately` of its `**Blocked by:**` line with `$BLOCKER`, or append `, $BLOCKER` to
 the ids already there.
+
+## T8 — List labels
+
+The label set is the union of the values on the `**Labels:**` lines of the files under
+`.agents/issues/`. Ignore the value `none`.

@@ -92,3 +92,11 @@ GitHub then shows the link on both issues. If `gh issue edit --help` lists no
 issue dependencies), append the line `Blocked by #$BLOCKER` to the body of `$ID` instead —
 read it with `gh issue view "$ID" --json body -q .body`, write it back with
 `gh issue edit "$ID" --body-file` — and say that the link is text only.
+
+## T8 — List labels
+
+```bash
+gh label list --limit 500 --json name,description
+```
+
+The default limit is 30, so always pass `--limit`.

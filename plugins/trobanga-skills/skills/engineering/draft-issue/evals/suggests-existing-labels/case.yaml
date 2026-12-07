@@ -1,0 +1,47 @@
+schema_version: "1.1"
+name: suggests-existing-labels
+description: >
+  Tracker `none`; the existing issues under .agents/issues/ carry the labels
+  `bug`, `enhancement`, `docs`, `area:export` and `area:import`. Targets
+  the default failure of suggesting no labels, or labels the project does
+  not use. The draft must suggest `bug` and `area:import` on a line outside
+  the issue body, so the lede still follows the headline. Read-only: the
+  labels are found with Grep or Read. Run with --scaffold.
+tags: [labels, tracker-none]
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 12
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |
+    Use the draft-issue skill. Draft an issue for this bug:
+    The importer reads the date 03/04/2026 as 3 April, but our files are
+    US-formatted, so it should be 4 March. Every imported order since the
+    switch has the wrong date, and the monthly report counts them in the
+    wrong month.
+graders:
+  - name: labels-line
+    type: regex
+    pattern: '^[`*]*Labels:?[`*]*:? '
+    flags: mi
+  - name: label-bug
+    type: regex
+    pattern: '^[`*]*Labels:?[`*]*:?[^\n]*\bbug\b'
+    flags: mi
+  - name: label-area-import
+    type: regex
+    pattern: '^[`*]*Labels:?[`*]*:?[^\n]*area:import'
+    flags: mi
+  - name: no-invented-label
+    type: regex
+    pattern: '^[`*]*Labels:?[`*]*:?[^\n]*\b(defect|dates?|importer|enhancement|area:export)\b'
+    flags: mi
+    match: not_contains
+  - name: lede-after-headline
+    type: regex
+    pattern: '^# [^\n]+\n+(?![`*]*Labels)[A-Za-z]'
+    flags: m
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    arm: with-only

@@ -5,6 +5,8 @@ description: Draft one issue as a newspaper article, the important part first in
 
 # Draft an Issue
 
+`${CLAUDE_SKILL_DIR}` stands for the directory of this file. If the harness does not expand it, replace it with the absolute path of that directory.
+
 An issue is a newspaper article. A reader who stops after the first paragraph knows what
 changes and why. A reader who continues gets what the implementation needs, and nothing more.
 
@@ -43,7 +45,7 @@ Rules:
 - No motivation prose after the lede. The lede holds all of the why.
 - No implementation plan. The agent that picks the issue up designs the change.
 - No repetition between sections. A fact appears once, in the earliest section it fits.
-- Target: whole issue under 150 words. Cut until it hurts, then stop.
+- Target: whole issue under 150 words, labels not included. Cut until it hurts, then stop.
 
 <example>
 
@@ -67,6 +69,26 @@ any byte is stored.
 
 </example>
 
-## 3. Show
+## 3. Label
 
-Show the draft. Do not file it.
+Pick the labels for the issue. Never ask the user about labels.
+
+1. If the tracker is not resolved yet, read
+   `${CLAUDE_SKILL_DIR}/../implement/references/resolve-config.md` and resolve the tracker with
+   its rules 1 to 3 only. If they do not decide it, do not ask: skip step 2.
+2. List the existing labels with operation T8 of
+   `${CLAUDE_SKILL_DIR}/../implement/references/trackers/{TRACKER}.md`. If the adapter has no
+   T8, or the listing fails, continue without it.
+3. The labels are:
+   - every label the user named, also when it does not exist yet;
+   - every label that the project config makes necessary, for example a required area label;
+   - from the existing labels, the one type label (bug, feature, docs) and the one area label
+     that fit the issue, if the project uses such labels.
+
+Never invent a label. A label that you add on your own must be in the T8 list or in the project
+config. If you did not get a T8 list, add no label on your own beyond the config.
+
+## 4. Show
+
+Show the draft, then the labels on one line below it, outside the issue body:
+`Labels: bug, area:import`. Write `Labels: none` if there is no label. Do not file the issue.

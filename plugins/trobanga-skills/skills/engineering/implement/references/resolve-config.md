@@ -47,8 +47,9 @@ only with numeric ids. Build and parse branch names with
 Each resolved value names an adapter file beside this one. Read the one your skill needs:
 
 - `trackers/{TRACKER}.md` — operations **T1** (fetch the issue) to **T5** (close reference),
-  which `implement` uses, and **T6** (create an issue) and **T7** (link blocking), which the
-  skills that file issues use.
+  which `implement` uses, **T6** (create an issue) and **T7** (link blocking), which the
+  skills that file issues use, and **T8** (list labels), which `draft-issue` and `file-issue`
+  use. The beads adapter has no T8.
 - `forges/{FORGE}.md` — operations **F1** (default branch) to **F4** (review the pull request),
   which `implement` uses (F2–F4 only with `--pr`), **F5** (wait for the checks), which its delegated mode uses, and
   **F6** (merge), which `orchestrate` uses.
