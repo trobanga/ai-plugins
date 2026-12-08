@@ -51,6 +51,7 @@ The plugin installs no hooks.
 | `prototype` | Builds a throwaway prototype to answer one design question. |
 | `research` | Investigates a question against primary sources and writes the findings to a file. |
 | `zoom-out` | Gives the broader context when the work has lost its frame. |
+| `phoenix` | Phoenix 1.8 and LiveView rules: HEEx, streams, hooks, forms, `phx.gen.auth` scopes and routes, tests. |
 
 ## Game development
 
@@ -133,6 +134,11 @@ HumanLayer. They stay under its MIT licence. See
 `reverse-engineer-anything` is the REA skill from
 [morluto/rea](https://github.com/morluto/rea) by morluto. It stays under its MIT
 licence. See [LICENSES/rea-MIT.txt](LICENSES/rea-MIT.txt).
+
+`phoenix` is derived from the usage rules that
+[phoenixframework/phoenix](https://github.com/phoenixframework/phoenix) ships
+by Chris McCord. It stays under its MIT licence. See
+[LICENSES/phoenix-MIT.txt](LICENSES/phoenix-MIT.txt).
 
 `improve-codebase-architecture` also draws on "Design It Twice" from John
 Ousterhout, *A Philosophy of Software Design*.
