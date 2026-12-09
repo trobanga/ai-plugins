@@ -1,7 +1,7 @@
 ---
 name: implement
-description: Work on a tracked issue in a fresh git worktree based on the default branch. Claims the issue, creates the worktree, explores, designs, implements test-first, drives the CRAP score down, kills surviving mutants, reviews, runs the CI jobs locally, and merges the one commit into the default branch by fast-forward — or, with --pr, opens a PR that closes the issue. Works with GitHub, Linear or beads. Use when the user asks to start, pick up, implement, or work on an issue ("work on #123", "implement GIAM-45", "take bd-12", "start on that issue").
-argument-hint: "<issue-id> [--pr] [--delegated]"
+description: Work on a tracked issue in a fresh git worktree based on the default branch. Claims the issue, creates the worktree, explores, designs, implements test-first, drives the CRAP score down, reviews in up to three rounds, removes needless comments, kills surviving mutants, runs the CI jobs locally, and merges the one commit into the default branch by fast-forward — or, with --pr, opens a PR that closes the issue. Works with GitHub, Linear or beads. Use when the user asks to start, pick up, implement, or work on an issue ("work on #123", "implement GIAM-45", "take bd-12", "start on that issue").
+argument-hint: "<issue-id> [--pr] [--delegated] [--deep-review]"
 ---
 
 # Implement a Tracked Issue in a New Worktree
@@ -15,6 +15,10 @@ the tracker is `none`, where the arguments or the conversation describe the work
 (**direct merge**, Phase 5A). No pull request opens and no remote CI runs, so the CI jobs run
 locally instead. With `--pr`, the skill opens a pull request and does not merge (Phase 5B).
 If the user asks for a pull request in words, that counts as `--pr`.
+
+**Deep review.** With `--deep-review`, round 2 of the review (step 18) is always a full
+review. If the user asks for a thorough or deep review in words, that counts as
+`--deep-review`. A caller such as `orchestrate` passes it for a risky slice.
 
 This skill is tracker-agnostic. Everything tracker-specific lives in an **adapter** file that
 you read in Phase 0. The phases below never name a tracker.
@@ -64,7 +68,7 @@ The direct merge needs no forge operation beyond F1: it is plain git, the same o
 > tool does not exist, skip every progress call; the workflow does not depend on it. Call it:
 > - in step 3, with `title` (the issue id and a few words) and `phase: "setup"`;
 > - when a step below names a phase, with that `phase` (`explore`, `design`, `implement`,
->   `simplify`, `crap`, `mutants`, `review`, `ship`), also when the step is skipped;
+>   `simplify`, `crap`, `review`, `comments`, `mutants`, `ship`), also when the step is skipped;
 > - in step 14, once you chose the agents, with `tasks`: one entry per agent you will launch,
 >   its `title` equal to the Agent `description`, its `agent` the type without the plugin prefix;
 > - at the end, with `finished: true`, also when the work stops early.
@@ -92,17 +96,18 @@ these changes:
 - **Nested agents run in the foreground.** Each brief you write names the worktree's absolute
   path and tells the agent to work only there.
 - **Never merge.** The caller reviews the work before it lands, so it merges.
-  - Direct merge: stop after step 21. Do not push anything. Steps 22 and 23 belong to the
+  - Direct merge: stop after step 23. Do not push anything. Steps 24 and 25 belong to the
     caller.
-  - `--pr`: after step 25, run **F5**. If a check fails, fix it, amend the one commit, push
+  - `--pr`: after step 27, run **F5**. If a check fails, fix it, amend the one commit, push
     with `--force-with-lease`, and run F5 again. After two failed rounds, stop and report.
-    Skip step 26: F4 posts on the PR, and the caller decides about it.
+    Skip step 28: F4 posts on the PR, and the caller decides about it.
 - **Rebase on request.** If the caller sends a message that the default branch moved, run
-  steps 20 and 21 again, and report the new SHA.
+  steps 22 and 23 again, and report the new SHA.
 - **Final report:** the branch and the commit SHA (direct merge), or the PR number and URL
   and the state of the checks (`--pr`); the verbatim commit message, the assumptions, the
-  CRAP and mutation results, the CI jobs you ran and skipped, the steps you skipped, and
-  anything open.
+  review rounds and the trigger of a full round 2, the open items of the comment step, the
+  CRAP and mutation results, the CI jobs you ran and
+  skipped, the steps you skipped, and anything open.
 
 ---
 
@@ -275,9 +280,10 @@ If T1 errors, handle it per **Error Handling** below.
     raise the effort; go back to step 13.
 
     **Report the plan** to the progress bar (see **Progress bar** above) with `tasks`: the
-    implementer, then `crap-agent` and `mutant-agent` when their steps will run. To know
-    that, do the checks of steps 16 and 17 now: the build file, and the detection of
-    mutation testing. Keep the results for those steps.
+    implementer, then `crap-agent` and `mutant-agent` when their steps will run. Do not list
+    the `comment-agent`: the tool of the progress bar does not know it yet. To know whether
+    the other two run, do the checks of steps 17 and 20 now: the build file, and the
+    detection of mutation testing. Keep the results for those steps.
 
     **Launch** the agent in the foreground, because step 15 needs its result:
     ```
@@ -307,7 +313,19 @@ If T1 errors, handle it per **Error Handling** below.
     again. If a test fails, revert the `/simplify` edit that broke it rather than patching
     around it.
 
-16. **Drive the CRAP score down** (phase `crap`) with the `trobanga-skills:crap-agent` agent. It measures
+16. **Commit the work in progress.** The CRAP and the mutation steps scope their runs with
+    `$BASE...HEAD`, which holds only committed work. Stage the changes by file name and
+    commit them with `git commit --signoff -m "WIP <issue id>"`. After each later step up to
+    step 20 that changes files, commit its changes the same way. These commits stay local:
+    step 21 (direct merge) or step 26 (`--pr`) squashes them into the one commit.
+
+> **Order of steps 17 to 20.** Every step that changes production code runs before the
+> mutation step. After the mutation step only tests change. A new test can only raise the
+> coverage, so it cannot raise a CRAP score, and it cannot let a killed mutant survive. So
+> the slow mutation run happens once. Steps 18 and 19 can change production code after the
+> CRAP step; step 20 measures the CRAP score again before the mutation run.
+
+17. **Drive the CRAP score down** (phase `crap`) with the `trobanga-skills:crap-agent` agent. It measures
     every function changed against the default branch and brings each one below the threshold
     by adding tests or extracting functions. Name the base `origin/$DEFAULT_BRANCH` in its
     brief.
@@ -319,12 +337,80 @@ If T1 errors, handle it per **Error Handling** below.
     coverage build fails, report one line — "CRAP step skipped: no supported build file" —
     and continue. Do not block shipping on it.
 
-    It runs before the review, not after, so the reviewers see the tests it wrote and the
-    functions it extracted.
+    It runs before the review, so the reviewers see the tests it wrote and the functions it
+    extracted.
 
-17. **Kill surviving mutants** (phase `mutants`) with the `trobanga-skills:mutant-agent` agent. It runs the
+18. **Review** (phase `review`) in at most three rounds. In each round the reviewers report,
+    you fix, and you commit. The reviewers are read-only; only you edit.
+
+    - **Round 1** covers the whole diff against `origin/$DEFAULT_BRANCH`. Launch
+      `feature-dev:code-reviewer` agents in parallel, at `effort: "high"`, each with one focus:
+      - Bugs and functional correctness, with `model: "opus"`
+      - Project conventions and existing abstractions
+      - Test coverage and edge cases
+
+      The agent's frontmatter pins it to Sonnet, so the correctness reviewer needs the
+      `model` override. The code under review comes from a Sonnet implementer, and a
+      stronger model shares fewer of its blind spots. The other two focuses compare the
+      diff with visible patterns, and Sonnet is enough for them.
+    - **Round 2 is a full review** when one of these triggers applies:
+      - `--deep-review` is set.
+      - Round 1 found a high-severity bug in correctness. Bugs come in groups, so more are
+        likely near it.
+      - The change touches authentication, concurrency or data integrity, or cuts across
+        modules.
+
+      A full round 2 looks from another angle, because the same reviewer with the same
+      prompt misses much of the same again. Run the `code-review` skill at level `high`
+      with the issue branch as target (`code-review high <branch>`), without `--fix`. If
+      that skill does not exist, launch one `feature-dev:code-reviewer` agent with
+      `model: "opus"` and `effort: "high"` on the whole diff, and ask it for the defects that
+      round 1 missed. Either way, give it the findings of round 1 with your decisions. State in
+      one line which trigger applied.
+    - **Otherwise, and always in round 3,** the round covers only the fixes of the round
+      before: the diff from the commit before those fixes to `HEAD`. Launch one `feature-dev:code-reviewer` agent with all
+      three focuses, at `effort: "medium"`. Its brief lists each earlier finding with your
+      decision (fixed, or rejected and why), so that it does not raise them again. It can
+      read the whole diff for context, but it reports only problems that the fixes cause or
+      expose.
+    - **Present the findings, and fix the high-severity ones.** Give each finding that you do
+      not fix a reason of one line. Run the tests, then commit the fixes.
+    - **Stop** when a round gives no high-severity finding, or after round 3. Exception: a
+      full round 2 runs whenever one of its triggers applies, also after a clean round 1.
+      Carry each finding of round 3 that you did not fix into the commit message (direct
+      merge) or the PR body (`--pr`).
+
+    Each full review finds only a part of the real defects, so a second full review finds
+    more, but fewer than the first. It is worth its cost only where a missed defect is
+    expensive; the triggers above mark these cases. A review of only the fixes finds the
+    defects that the fixes cause, at a small cost.
+
+    Round 1 is the full review of the workflow. Its value comes from the reviewers' fresh
+    context, so do not skip it just because the code looks done.
+
+19. **Remove needless comments** (phase `comments`) with the `no-comments` skill. Name the
+    base `origin/$DEFAULT_BRANCH`. The skill launches the `trobanga-skills:comment-agent`
+    agent, which deletes each comment that the keep list does not protect and flags the code
+    that a comment had to excuse. The skill then checks the report, fixes the flags in scope,
+    and runs the tests.
+
+    **This step is conditional.** If the diff adds no comments, the skill reports one line —
+    "Comment step skipped: no comments in scope" — and stops. Continue.
+
+    It runs after the review, because the fixes of the review can add comments, and before
+    the mutation step, because a fix of a flag can change production code.
+
+    In delegated mode the skill cannot ask about a constraint comment. It keeps the comment and
+    reports it as open; this is not a stop. Carry each open flag and constraint into the commit
+    message (direct merge) or the PR body (`--pr`).
+
+20. **Kill surviving mutants** (phase `mutants`) with the `trobanga-skills:mutant-agent` agent. It runs the
     project's own mutation tool on the code the branch changes, and adds a test for each
     mutant that survives and that a test can catch.
+
+    **Measure the CRAP score again first**, if step 17 ran and steps 18 or 19 changed production
+    code. Run the measurement of the `crap-score` skill in this session; it writes no code. If
+    a function is at or above the threshold, launch the `crap-agent` once more, then commit.
 
     **This step is conditional.** Detect in this session, so that you do not launch an agent
     that stops at once. If step 14 already did the detection, use its result. If not, follow
@@ -339,18 +425,17 @@ If T1 errors, handle it per **Error Handling** below.
     A mutant the agent leaves alive does not block shipping: carry its reason into the
     commit message (direct merge) or the PR body (`--pr`), so a reader can judge it.
 
-    It runs after the CRAP step, because the tests that step adds already kill some mutants,
-    and before the review, so the reviewers see the tests it wrote.
+    **Check that the agent changed only tests.** `git status --porcelain` lists its edits.
+    Ignore the untracked output of the mutation tool, for example `mutants.out/`. If the
+    agent changed a file that is not a test, revert that edit and report it: the order of
+    steps 17 to 20 depends on this.
 
-18. **Review** (phase `review`) the final diff. Launch `feature-dev:code-reviewer` agents in parallel, each
-    with one focus:
-    - Bugs and functional correctness
-    - Project conventions and existing abstractions
-    - Test coverage and edge cases
+    **Read its tests yourself.** The review of step 18 did not see them. Each test must assert
+    behavior through the public interface, per the `tdd` skill.
 
-    Present findings; fix high-severity issues. These agents are read-only — they report, you
-    edit. This is the single full review pass of the workflow; its value comes from the
-    reviewers' fresh context, so do not skip it just because the code looks done.
+    **Check its tests for comments.** If the agent added tests, run the `no-comments` skill
+    once more with the base `origin/$DEFAULT_BRANCH` and the files that the agent changed.
+    A fix of a flag there changes only test code. Then commit.
 
 ---
 
@@ -359,20 +444,31 @@ If T1 errors, handle it per **Error Handling** below.
 > **One commit per issue.** The branch carries exactly one commit. If an earlier phase (for
 > example the TDD loop) made more than one, squash them into one before you push. Every later
 > fix — from a reviewer agent, from a local CI job, from **F4**, or from any other part of the
-> workflow — amends that commit. Do not add a fix as an extra commit.
+> workflow — amends that commit. Do not add a fix as an extra commit. The work-in-progress
+> commits of steps 16 to 20 are local; step 21 or step 26 squashes them before anything is
+> pushed.
+
+> **Production fixes after step 20.** A later fix — from a local CI job, from **F4** or
+> **F5** — can change production code that the mutation step did not see. If step 20 ran the
+> mutant agent and the fix changes production code (not only tests, build or CI files), run
+> the agent once more on the fix alone: commit the fix as its own commit, name `HEAD~1` as
+> the base in the brief, then fold the fix and the new tests into the one commit
+> (`git reset --soft HEAD~1`, `git add` the new tests, `git commit --amend --no-edit --signoff`).
+> Do this at most once per issue. Report each later production fix as not mutation-tested.
 
 Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
 
 ### Phase 5A — Direct merge (default)
 
-19. **Commit** (phase `ship`) with the `commit-commands:commit` skill, passing `--signoff`. If
+21. **Commit** (phase `ship`) with the `commit-commands:commit` skill, passing `--signoff`. If
     that skill does not exist, run `git commit --signoff` with a message in the style of
     `git log`. If the branch already has commits, squash them into one first:
     `git reset --soft "$(git merge-base HEAD "origin/$DEFAULT_BRANCH")"`. The commit message
-    carries what a PR body would carry: the **T5** close reference, the Assumptions, and the
-    reason for each mutant that survived.
+    carries what a PR body would carry: the **T5** close reference, the Assumptions, the
+    findings of the last review round that you did not fix, the open items of the comment
+    step, and the reason for each mutant that survived.
 
-20. **Rebase onto the current default branch:**
+22. **Rebase onto the current default branch:**
     ```bash
     git fetch origin "$DEFAULT_BRANCH"
     git rebase "origin/$DEFAULT_BRANCH"
@@ -381,8 +477,8 @@ Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
     resolve the conflict and amend it into the commit. If the resolution is not obvious from
     both sides' intent, ask the user.
 
-21. **Run the CI jobs locally.** No remote CI runs on a direct merge, so this step is the merge
-    gate. Run it on the rebased commit, also when step 20 changed nothing.
+23. **Run the CI jobs locally.** No remote CI runs on a direct merge, so this step is the merge
+    gate. Run it on the rebased commit, also when step 22 changed nothing.
     - Find the CI configuration: `.github/workflows/`, `.forgejo/workflows/`, `.gitlab-ci.yml`,
       `.circleci/config.yml`, `.woodpecker.yml`, `Jenkinsfile`.
     - For each job that runs on a push or a pull request to the default branch, run its
@@ -399,20 +495,20 @@ Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
     break another job. If the same job fails after two fixes, stop and ask the user. Done when
     every job you did not skip passes on the rebased commit.
 
-22. **Fast-forward the default branch** to the commit:
+24. **Fast-forward the default branch** to the commit:
     ```bash
     git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
     ```
     Without force, git accepts only a fast-forward, so nothing on the default branch is lost.
     Do not push the issue branch itself.
     - **Rejected because the default branch moved** (`non-fast-forward`, `fetch first`): run
-      steps 20–22 again. After two such rounds, stop and report.
+      steps 22–24 again. After two such rounds, stop and report.
     - **Rejected by a protection rule or a hook:** stop. Never force, and never bypass the rule.
       Report the rejection, and offer to ship the same commit with `--pr`.
     - **No remote:** you cannot update a branch that is checked out in `MAIN_REPO`. Report the
       command for the user to run there: `git merge --ff-only "$BRANCH"`.
 
-23. **Close the issue and report.**
+25. **Close the issue and report.**
     - If T5 closes through the commit message (GitHub `Closes #N`), the push closed the issue.
       Confirm with **T1**. Otherwise run the T5 command now.
     - Print the commit text verbatim, in a fenced block:
@@ -426,9 +522,10 @@ Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
 
 ### Phase 5B — Pull request (`--pr`)
 
-24. **Commit, push and open the pull request** (phase `ship`) per **F2** and **F3**, passing `--signoff`
-    (required for all commits in this environment). The PR body must carry the **T5** close
-    reference.
+26. **Commit, push and open the pull request** (phase `ship`) per **F2** and **F3**, passing `--signoff`
+    (required for all commits in this environment). First squash the work-in-progress commits:
+    `git reset --soft "$(git merge-base HEAD "origin/$DEFAULT_BRANCH")"`. The PR body must carry
+    the **T5** close reference.
 
     When T5 is not a PR-body reference — a tracker that closes through its own API — open the
     PR with a plain reference to the issue id, and run the T5 command after the PR merges.
@@ -448,11 +545,11 @@ Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
 
     Then report `finished: true` to the progress bar.
 
-25. **Assign the PR to yourself** per the forge adapter. If assignment fails (for example the
+27. **Assign the PR to yourself** per the forge adapter. If assignment fails (for example the
     PR was opened from a fork, where the author may not be assignable), report it and
     continue — it is not worth blocking the review on.
 
-26. **Review the pull request** with **F4** — **only for large or risky changes** (wide diffs,
+28. **Review the pull request** with **F4** — **only for large or risky changes** (wide diffs,
     migrations, auth or security-relevant code, data handling). The full review already ran in
     step 18; for routine changes, skip this and finish. If it runs and finds high-severity
     issues, fix them:
@@ -482,7 +579,7 @@ Without `--pr`, follow Phase 5A. With `--pr`, follow Phase 5B.
 - **Multiple remotes or ambiguous repo** — the forge adapter names the explicit-repo flag.
 - **Branch already exists** — offer: resume on it, pick a different name, or delete the
   existing worktree first (`worktree-cleanup` handles removal safely).
-- **Push to the default branch rejected by a protection rule** — stop (Phase 5A, step 22).
+- **Push to the default branch rejected by a protection rule** — stop (Phase 5A, step 24).
   Never force or bypass it. Offer to ship the same commit with `--pr`.
 
 ## Notes

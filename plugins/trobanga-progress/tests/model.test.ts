@@ -74,8 +74,8 @@ describe('merge', () => {
   test('a first report starts a flow at its phase', () => {
     const f = merge(null, { title: 'GH-12 fix parser', phase: 'design' })
     expect(f.title).toBe('GH-12 fix parser')
-    expect(label(f)).toBe('design 3/9')
-    expect(ratio(f)).toBe(2 / 9)
+    expect(label(f)).toBe('design 3/10')
+    expect(ratio(f)).toBe(2 / 10)
   })
 
   test('fields left out keep their value', () => {
@@ -91,6 +91,14 @@ describe('merge', () => {
     const b = merge(a, { title: 'B' })
     expect(b.phase).toBe('setup')
     expect(b.tasks).toEqual([])
+  })
+
+  test('the phases after simplify follow the order of implement', () => {
+    expect(parseProgress({ phase: 'comments' })).toEqual({ phase: 'comments' })
+    const phases = ['simplify', 'crap', 'review', 'comments', 'mutants'] as const
+    expect(phases.map(phase => label(merge(null, { title: 'A', phase })))).toEqual([
+      'simplify 5/10', 'crap 6/10', 'review 7/10', 'comments 8/10', 'mutants 9/10',
+    ])
   })
 
   test('finished fills the bar', () => {

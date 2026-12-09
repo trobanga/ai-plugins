@@ -1,6 +1,6 @@
 {
   "name": "trobanga-progress",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Progress bar above the prompt for the implement workflow, plus an agents panel (/agents-info): running, finished and planned subagents with model, step progress, context, cost and time.",
   "author": {
     "name": "Daniel Hahne",

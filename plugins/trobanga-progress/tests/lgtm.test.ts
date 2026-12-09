@@ -27,7 +27,7 @@ test('the progress tool sends its input to lgtm progress', async ($, on) => {
   const sent = setup(on)
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
   const out = await $.tool.call({ tool: TOOL, title: 'LGTM-21', phase: 'implement' })
-  expect(out.result).toBe('ok: implement 4/9')
+  expect(out.result).toBe('ok: implement 4/10')
 
   const run = await sent
   expect(run.argv).toEqual(['lgtm', 'progress'])
@@ -89,7 +89,7 @@ test('the tool answers before lgtm ends', async ($, on) => {
   })
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
   const out = await $.tool.call({ tool: TOOL, title: 'LGTM-21', phase: 'review' })
-  expect(out.result).toBe('ok: review 8/9')
+  expect(out.result).toBe('ok: review 7/10')
   await sent
   release()
 })
@@ -99,7 +99,7 @@ test('a failing lgtm changes neither the answer nor the band', async ($, on) => 
   on('agent.spawn', async () => ({ agentId: 'agent-7', model: 'claude-sonnet-4-5' }))
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
   const out = await $.tool.call({ tool: TOOL, title: 'GH-12 fix parser', phase: 'review' })
-  expect(out).toEqual({ result: 'ok: review 8/9' })
+  expect(out).toEqual({ result: 'ok: review 7/10' })
   await sent
   await $.agent.spawn({ prompt: 'go', description: 'Write tests', subagentType: 'trobanga-skills:tdd-implementer-low', tool_use_id: 'tu-1' } as any)
   expect(await $.tool.call({ tool: STEP_TOOL, agentId: 'agent-7', done: 1 } as any)).toEqual({ result: 'ok' })
@@ -112,6 +112,6 @@ test('a failing lgtm changes neither the answer nor the band', async ($, on) => 
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
   })
   expect((await ui.findAll({ text: /GH-12 fix parser/ })).length).toBeGreaterThan(0)
-  expect((await ui.findAll({ text: /review 8\/9/ })).length).toBeGreaterThan(0)
+  expect((await ui.findAll({ text: /review 7\/10/ })).length).toBeGreaterThan(0)
   await ui.unmount()
 })

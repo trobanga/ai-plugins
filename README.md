@@ -3,7 +3,7 @@
 Skills and subagents for [Claude Code](https://docs.claude.com/en/docs/claude-code)
 and [pi](https://pi.dev). For Claude Code, the repository is a plugin marketplace
 named `trobanga`. For pi, it is a package. It holds two plugins: a set of
-engineering, gamedev and writing skills with five subagents, and a progress mod
+engineering, gamedev and writing skills with six subagents, and a progress mod
 for the `implement` workflow.
 
 ## Install
@@ -50,8 +50,8 @@ These parts run in Claude Code only:
 
 | Plugin | Version | What it does |
 | --- | --- | --- |
-| [trobanga-skills](plugins/trobanga-skills) | 0.1.5 | 38 skills and 5 subagents: TDD, coverage, CRAP score, mutation testing, review, architecture, issues, Phoenix, Bevy, Godot, writing. |
-| [trobanga-progress](plugins/trobanga-progress) | 0.1.0 | Mod: progress bar for `implement` and a live panel of subagents. |
+| [trobanga-skills](plugins/trobanga-skills) | 0.1.6 | 40 skills and 6 subagents: TDD, coverage, CRAP score, mutation testing, comment pass, review, architecture, issues, releases, Phoenix, Bevy, Godot, writing. |
+| [trobanga-progress](plugins/trobanga-progress) | 0.3.0 | Mod: progress bar for `implement` and a live panel of subagents. |
 | [prose-width](plugins/prose-width) | 0.2.3 | Mod: wraps the prose of Claude's replies at 72 columns in a centered column. |
 | [gloss](plugins/gloss) | 0.1.1 | Mod: select an item code, `file:line` or commit hash, and a band above the prompt shows what it refers to. |
 
@@ -140,6 +140,13 @@ and it governs that skill.
 in `usage-rules/` by Chris McCord. That work is MIT licensed. The notice is at
 [plugins/trobanga-skills/LICENSES/phoenix-MIT.txt](plugins/trobanga-skills/LICENSES/phoenix-MIT.txt),
 and it governs that skill.
+
+`no-comments` and `comment-agent` are derived from the `no-comments` skill and the
+`comment-sicko` agent in
+[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) (pstack) by
+Lauren Tan. That work is MIT licensed. The notice is at
+[plugins/trobanga-skills/LICENSES/pstack-MIT.txt](plugins/trobanga-skills/LICENSES/pstack-MIT.txt),
+and it governs that skill and that agent.
 
 Everything else here is Apache-2.0.
 

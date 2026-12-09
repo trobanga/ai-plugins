@@ -5,7 +5,7 @@ A Claude Code mod: a progress bar above the prompt for the `implement` skill of
 
 - **Progress bar.** It shows the issue title, the current phase of `implement` and
   its position in the phase list (`setup`, `explore`, `design`, `implement`,
-  `simplify`, `crap`, `mutants`, `review`, `ship`). The button with the crew size
+  `simplify`, `crap`, `review`, `comments`, `mutants`, `ship`). The button with the crew size
   opens the panel. The bar appears when something calls the `progress` tool.
 - **Agents panel** (`/agents-info` opens and closes it). It lists the running,
   finished and planned subagents with model, effort, step progress, context,

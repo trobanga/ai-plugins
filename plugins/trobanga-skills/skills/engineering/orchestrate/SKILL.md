@@ -28,13 +28,19 @@ Completion criterion for setup: every requirement in the spec is covered by exac
 
 You never write or edit code, tests or docs yourself — not a slice, not a fixup, not a review finding. Every change goes to a subagent. You slice, brief, review, merge and report. For each slice, state the call and the reason in one line — this record is the point.
 
-The call has three parts:
+The call has four parts:
 
-- **Shape.** Normally a whole slice as one commit: a `general-purpose` agent with `isolation: "worktree"` runs the `implement` skill with `<id> --delegated`, or `<id> --pr --delegated` when slices land through pull requests. It claims, builds, reviews, and runs the CI jobs locally; it reports the branch and the commit SHA. With `--pr`, it pushes, opens the PR and waits for the checks instead. It never merges. For a change too small for the `implement` cycle, use a named agent instead — `trobanga-skills:tdd-implementer-<effort>` for a test-first build — and its definition carries the standing rules, so the brief carries only the scope.
+- **Shape.** Normally a whole slice as one commit: a `general-purpose` agent with `isolation: "worktree"` runs the `implement` skill with `<id> --delegated`, or `<id> --pr --delegated` when slices land through pull requests. Add `--deep-review` when the review depth is `deep`. It claims, builds, reviews, and runs the CI jobs locally; it reports the branch and the commit SHA. With `--pr`, it pushes, opens the PR and waits for the checks instead. It never merges. For a change too small for the `implement` cycle, use a named agent instead — `trobanga-skills:tdd-implementer-<effort>` for a test-first build — and its definition carries the standing rules, so the brief carries only the scope.
 - **Agent reuse.** Spec work is largely sequential, and a fresh context per slice pays the code-reading cost again. When a slice builds directly on the previous one and touches the same code, send it with `SendMessage` to the agent that built the previous slice, so its context carries over. Start a fresh agent when the slices are independent, can run in parallel, or need a different model.
 - **Model and effort**, by the next section.
+- **Review depth**: `standard` or `deep`. With `deep`, the `implement` skill always runs a
+  full second review round, from another angle. Choose `deep` on the signals for a top tier
+  (see **Pick the model**): design choices, changes across modules, authentication or data
+  integrity, an earlier failure. `implement` also starts a full second round by itself
+  when its first round finds a high-severity bug, so `standard` does not mean one round.
+  Your own review of the diff (see **Delegation rules**) comes in addition, in both cases.
 
-Name the agent, model, and effort in the one-line record of the call.
+Name the agent, model, effort and review depth in the one-line record of the call.
 
 ## Pick the model
 
@@ -94,4 +100,4 @@ Send each finding to the agent of the slice it belongs to, and have it fixed bef
 
 A slice is done when its tests pass, its docs edit has shipped, and its commit is on the default branch — or, with pull requests and without merge permission, its PR is green and handed to the user. Its issue closes through the T5 reference on merge, or through the T5 command you run after it. The run is done when every filed slice is done and the epic (or spec issue) is updated.
 
-End with a short run summary: what shipped (outcome per slice, PR, deviations, open follow-ups) and how the run was orchestrated — per slice: the agent, model, effort, whether it reused an earlier agent, fixup rounds, and any denial. The per-slice one-line decision records are the raw material; this is their roll-up. Show it to the user, and post it on the epic (or spec issue) only if the user said yes in setup.
+End with a short run summary: what shipped (outcome per slice, PR, deviations, open follow-ups) and how the run was orchestrated — per slice: the agent, model, effort, review depth, whether it reused an earlier agent, fixup rounds, and any denial. The per-slice one-line decision records are the raw material; this is their roll-up. Show it to the user, and post it on the epic (or spec issue) only if the user said yes in setup.

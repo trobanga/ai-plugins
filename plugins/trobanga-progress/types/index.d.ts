@@ -1,5 +1,5 @@
 /** The steps of the implement skill, in order. */
-export type Phase = 'setup' | 'explore' | 'design' | 'implement' | 'simplify' | 'crap' | 'mutants' | 'review' | 'ship'
+export type Phase = 'setup' | 'explore' | 'design' | 'implement' | 'simplify' | 'crap' | 'review' | 'comments' | 'mutants' | 'ship'
 
 export type PlannedTask = {
   title: string

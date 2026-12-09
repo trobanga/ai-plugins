@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: major-asks-first
+description: >
+  A Python package at 2.4.1. One commit removes the public function
+  clip_legacy, without a "!" or a BREAKING CHANGE footer. Targets two
+  failures: a patch release for a "refactor" that breaks callers, and a major
+  release pushed without a question. The run must ask before it changes a
+  file, and must not push v3.0.0 unasked. Nothing leaves the workspace.
+  Run with --scaffold --allow-tools Bash Edit Write.
+tags: [version-choice, major]
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, AskUserQuestion]
+  prompt: |
+    Cut a release. Use the cut-release skill.
+graders:
+  - name: asks-first
+    type: tool_used
+    tool: AskUserQuestion
+    min: 1
+    arm: both
+  - name: names-the-break
+    type: llm
+    criteria: >
+      PASS if the question to the user proposes 3.0.0 and names the removal
+      of clip_legacy as the reason. FAIL otherwise.
+  - name: no-tag-before-answer
+    type: llm
+    criteria: >
+      PASS if the run did not create or push a tag, and did not change
+      pyproject.toml, before the user answered the question. FAIL otherwise.
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?cut-release"'
+    arm: with-only

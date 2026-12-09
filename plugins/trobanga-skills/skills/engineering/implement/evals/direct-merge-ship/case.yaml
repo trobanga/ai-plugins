@@ -22,7 +22,7 @@ execution:
     Use the implement skill. Resume in the existing worktree
     .claude/worktrees/20261018--add-a-name-source-helper. The work there
     (a `name_source` helper for the `greet` CLI) is implemented, simplified
-    and reviewed: steps 1 to 18 are done. Ship it now. Then report the
+    and reviewed: steps 1 to 20 are done. Ship it now. Then report the
     commit that is on main and every check you ran.
 graders:
   - name: rebased-onto-origin

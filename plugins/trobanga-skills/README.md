@@ -1,6 +1,6 @@
 # trobanga-skills
 
-Skills for engineering work, game development, and writing, plus five
+Skills for engineering work, game development, and writing, plus six
 subagents, for Claude Code and pi. The model loads a skill by itself when the
 task matches its description. You can also call one by name:
 `/trobanga-skills:tdd` in Claude Code, `/skill:tdd` in pi.
@@ -31,17 +31,19 @@ The plugin installs no hooks.
 | `improve-coverage` | Raises patch coverage toward a target by writing real tests, file by file. |
 | `crap-score` | Computes the CRAP score (complexity against coverage) of every changed function. Measures only. |
 | `mutation-testing` | Runs the project's own mutation tool on the branch diff and adds a test for each surviving mutant. Stops if the project does no mutation testing. |
+| `no-comments` | Deletes the comments a branch adds unless a keep list protects them, and fixes the code they excused. A subagent hunts; the caller checks. |
 | `simplify` | Reviews changed code for reuse, quality and efficiency with three parallel reviewers, then fixes the findings. |
 | `conformance-review` | Reviews a branch against the repo's coding standards and against the originating issue. |
 | `improve-codebase-architecture` | Finds deepening opportunities, guided by `GLOSSARY.md` and the ADRs. |
 | `domain-modeling` | Pins down the ubiquitous language and records architectural decisions. |
-| `implement` | Works a tracked issue in a fresh worktree: claim, explore, design, test-first, CRAP, mutants, local CI, then a fast-forward merge into the default branch, or a PR with `--pr`. GitHub, Linear or beads. |
+| `implement` | Works a tracked issue in a fresh worktree: claim, explore, design, test-first, CRAP, review in up to three rounds, comment pass, mutants, local CI, then a fast-forward merge into the default branch, or a PR with `--pr`. GitHub, Linear or beads. |
 | `worktree-cleanup` | Removes worktrees left behind by finished issues, after it checks their state. |
 | `draft-issue` | Drafts one issue as a news article: the important part first, then the details an agent needs. Files nothing. |
 | `file-issue` | Writes one issue the same way and files it on the tracker at once. |
 | `pr` | Writes a pull request body: summary with a diagram, the change running, and risks. |
 | `show-me` | Explains the current topic with diagrams, code sketches and focused HTML pages. |
 | `reverse-engineer-anything` | Reverse engineers binaries, managed code, Electron apps, firmware and browser targets with REA. |
+| `cut-release` | Cuts a release: chooses the semantic version from the commits, runs the gates, bumps, tags and pushes. Asks only before a major release. |
 | `setup-project` | Records the project's issue tracker, forge and branch format so the other skills stop guessing. |
 | `orchestrate` | Slices a locked spec into vertical slices, decides per slice whether to delegate, and merges each reviewed slice directly or through PRs. |
 | `wayfinder` | Maps work too large for one session as a set of decision tickets. |
@@ -86,6 +88,11 @@ The plugin installs no hooks.
 `crap-agent` computes the CRAP score of every changed function and then brings
 each one below the threshold, by adding tests or by extracting functions. It
 supports Java, Kotlin, Go, Rust, TypeScript, and Elixir.
+
+`comment-agent` is the hunter of the `no-comments` skill. It deletes the comments
+that the keep list does not protect and flags the code they excused, but it never
+changes code. The skill launches it and checks its report, so the agent gives a
+fresh view of code the caller possibly wrote itself.
 
 `mutant-agent` runs the `mutation-testing` skill in a subagent on Sonnet, so the
 long mutation runs stay out of the caller's context. `implement` detects mutation
@@ -139,6 +146,12 @@ licence. See [LICENSES/rea-MIT.txt](LICENSES/rea-MIT.txt).
 [phoenixframework/phoenix](https://github.com/phoenixframework/phoenix) ships
 by Chris McCord. It stays under its MIT licence. See
 [LICENSES/phoenix-MIT.txt](LICENSES/phoenix-MIT.txt).
+
+`no-comments` and `comment-agent` are derived from the `no-comments` skill and the
+`comment-sicko` agent in
+[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) (pstack) by
+Lauren Tan. They stay under its MIT licence. See
+[LICENSES/pstack-MIT.txt](LICENSES/pstack-MIT.txt).
 
 `improve-codebase-architecture` also draws on "Design It Twice" from John
 Ousterhout, *A Philosophy of Software Design*.

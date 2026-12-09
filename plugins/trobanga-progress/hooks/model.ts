@@ -17,7 +17,7 @@ export const fitText = (s: string, size: number, maxW: number): string => {
 }
 
 // The steps of the implement skill, in order; the bar shows the position in this list.
-export const PHASES: readonly Phase[] = ['setup', 'explore', 'design', 'implement', 'simplify', 'crap', 'mutants', 'review', 'ship']
+export const PHASES: readonly Phase[] = ['setup', 'explore', 'design', 'implement', 'simplify', 'crap', 'review', 'comments', 'mutants', 'ship']
 
 export const MAX_TITLE = 80
 export const MAX_TASKS = 30
