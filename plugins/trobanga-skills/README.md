@@ -31,6 +31,10 @@ The plugin installs no hooks.
 | `improve-coverage` | Raises patch coverage toward a target by writing real tests, file by file. |
 | `crap-score` | Computes the CRAP score (complexity against coverage) of every changed function. Measures only. |
 | `mutation-testing` | Runs the project's own mutation tool on the branch diff and adds a test for each surviving mutant. Stops if the project does no mutation testing. |
+| `debug` | Finds the root cause of a defect with evidence from runs: reproduce, eliminate hypotheses, confirm the mechanism, then fix test-first. |
+| `blast-radius` | Finds what a change can break outside its diff, and proves the one fact that makes it safe with a run against the real code. |
+| `benchmark-checklist` | Vets a performance number with seven questions before you report it or decide with it. |
+| `hillclimb` | Improves one metric against a target in a loop: one change, one measurement, keep or revert. |
 | `no-comments` | Deletes the comments a branch adds unless a keep list protects them, and fixes the code they excused. A subagent hunts; the caller checks. |
 | `simplify` | Reviews changed code for reuse, quality and efficiency with three parallel reviewers, then fixes the findings. |
 | `conformance-review` | Reviews a branch against the repo's coding standards and against the originating issue. |
@@ -147,10 +151,12 @@ licence. See [LICENSES/rea-MIT.txt](LICENSES/rea-MIT.txt).
 by Chris McCord. It stays under its MIT licence. See
 [LICENSES/phoenix-MIT.txt](LICENSES/phoenix-MIT.txt).
 
-`no-comments` and `comment-agent` are derived from the `no-comments` skill and the
-`comment-sicko` agent in
+These skills and this agent are derived from
 [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) (pstack) by
-Lauren Tan. They stay under its MIT licence. See
+Lauren Tan: `no-comments` and `comment-agent` from the `no-comments` skill and the
+`comment-sicko` agent, `benchmark-checklist` and `blast-radius` from the skills of
+the same names, and `debug` and `hillclimb` from the `bug-fix` and `hillclimb`
+playbooks. They stay under its MIT licence. See
 [LICENSES/pstack-MIT.txt](LICENSES/pstack-MIT.txt).
 
 `improve-codebase-architecture` also draws on "Design It Twice" from John

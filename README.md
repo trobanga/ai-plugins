@@ -50,7 +50,7 @@ These parts run in Claude Code only:
 
 | Plugin | Version | What it does |
 | --- | --- | --- |
-| [trobanga-skills](plugins/trobanga-skills) | 0.1.6 | 40 skills and 6 subagents: TDD, coverage, CRAP score, mutation testing, comment pass, review, architecture, issues, releases, Phoenix, Bevy, Godot, writing. |
+| [trobanga-skills](plugins/trobanga-skills) | 0.1.7 | 47 skills and 6 subagents: TDD, debugging, coverage, CRAP score, mutation testing, benchmarks, comment pass, review, architecture, issues, releases, Phoenix, Bevy, Godot, writing. |
 | [trobanga-progress](plugins/trobanga-progress) | 0.3.0 | Mod: progress bar for `implement` and a live panel of subagents. |
 | [prose-width](plugins/prose-width) | 0.2.3 | Mod: wraps the prose of Claude's replies at 72 columns in a centered column. |
 | [gloss](plugins/gloss) | 0.1.1 | Mod: select an item code, `file:line` or commit hash, and a band above the prompt shows what it refers to. |
@@ -141,12 +141,14 @@ in `usage-rules/` by Chris McCord. That work is MIT licensed. The notice is at
 [plugins/trobanga-skills/LICENSES/phoenix-MIT.txt](plugins/trobanga-skills/LICENSES/phoenix-MIT.txt),
 and it governs that skill.
 
-`no-comments` and `comment-agent` are derived from the `no-comments` skill and the
-`comment-sicko` agent in
+Five skills and one agent are derived from
 [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) (pstack) by
-Lauren Tan. That work is MIT licensed. The notice is at
+Lauren Tan: `no-comments` and `comment-agent` from the `no-comments` skill and the
+`comment-sicko` agent, `benchmark-checklist` and `blast-radius` from the skills of
+the same names, and `debug` and `hillclimb` from the `bug-fix` and `hillclimb`
+playbooks. That work is MIT licensed. The notice is at
 [plugins/trobanga-skills/LICENSES/pstack-MIT.txt](plugins/trobanga-skills/LICENSES/pstack-MIT.txt),
-and it governs that skill and that agent.
+and it governs those skills and that agent.
 
 Everything else here is Apache-2.0.
 
