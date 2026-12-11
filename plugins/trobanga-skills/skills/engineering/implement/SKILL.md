@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Work on a tracked issue in a fresh git worktree based on the default branch. Claims the issue, creates the worktree, explores, designs, implements test-first, drives the CRAP score down, reviews in up to three rounds, removes needless comments, kills surviving mutants, runs the CI jobs locally, and merges the one commit into the default branch by fast-forward — or, with --pr, opens a PR that closes the issue. Works with GitHub, Linear or beads. Use when the user asks to start, pick up, implement, or work on an issue ("work on #123", "implement GIAM-45", "take bd-12", "start on that issue").
-argument-hint: "<issue-id> [--pr] [--delegated] [--deep-review]"
+argument-hint: "<issue-id> [--pr] [--delegated] [--deep-review] [--design-model <model>] [--design-effort <effort>]"
 ---
 
 # Implement a Tracked Issue in a New Worktree
@@ -18,7 +18,13 @@ If the user asks for a pull request in words, that counts as `--pr`.
 
 **Deep review.** With `--deep-review`, round 2 of the review (step 18) is always a full
 review. If the user asks for a thorough or deep review in words, that counts as
-`--deep-review`. A caller such as `orchestrate` passes it for a risky slice.
+`--deep-review`. A caller such as `orchestrate` passes it for a risky issue.
+
+**Design model.** The design of step 12 comes from `feature-dev:code-architect` agents.
+`--design-model` sets their model (`opus` or `fable`), and `--design-effort` sets their
+effort. The defaults are `opus` and `high`. Use a strong model here also when the rest of the
+skill runs at a lower effort: a wrong design costs more than all other steps, and the design
+uses few tokens. A caller such as `orchestrate` passes both flags per issue.
 
 This skill is tracker-agnostic. Everything tracker-specific lives in an **adapter** file that
 you read in Phase 0. The phases below never name a tracker.
@@ -48,7 +54,7 @@ The tracker adapter defines up to eight operations; this skill uses **T1**–**T
 
 The forge adapter defines six; this skill uses **F1** in both ship modes, and **F2**–**F4**,
 plus **F5** in delegated mode, only with `--pr` (F6, merge a pull request, serves
-`orchestrate`):
+no skill at the moment):
 
 | | Operation |
 |---|---|
@@ -89,10 +95,18 @@ these changes:
   and report. Skip steps 6–9: after step 5, run
   `git checkout --no-track -B "$BRANCH" "origin/$DEFAULT_BRANCH"` in the cwd. Do not call
   `EnterWorktree` or `ExitWorktree`.
-- **Design without plan mode.** In step 13, take the design from the brief. Decide what the
-  brief leaves open from the issue and the codebase, and list each such decision under
-  Assumptions in the commit body (direct merge) or the PR body (`--pr`). If an open question
-  would change the work materially, stop before step 14 and report it.
+- **Design without plan mode.** If the brief carries a design, take it, and skip step 12.
+  Otherwise run steps 11 and 12 as written. In step 13, decide what stays open from the
+  issue and the codebase. List each such decision under Assumptions in the commit body
+  (direct merge) or the PR body (`--pr`). Then continue, unless one of these applies:
+  - an open question would change the work materially;
+  - the design is very complex: a new public interface that other modules use, a change to
+    the data model or a migration, changes across several modules, or two viable approaches
+    without a clear winner.
+
+  In these cases, stop before step 14. Report the design (the interface, the ordered
+  behaviors to test, the decisions) and the open questions, so the caller can get them
+  approved.
 - **Nested agents run in the foreground.** Each brief you write names the worktree's absolute
   path and tells the agent to work only there.
 - **Never merge.** The caller reviews the work before it lands, so it merges.
@@ -103,6 +117,9 @@ these changes:
     Skip step 28: F4 posts on the PR, and the caller decides about it.
 - **Rebase on request.** If the caller sends a message that the default branch moved, run
   steps 22 and 23 again, and report the new SHA.
+- **Resume on an answer.** If the caller sends the answer to a question that stopped you,
+  continue from the step where you stopped. Do not start again from step 1. If the caller
+  approves or changes a design, continue with step 14 on that design.
 - **Final report:** the branch and the commit SHA (direct merge), or the PR number and URL
   and the state of the checks (`--pr`); the verbatim commit message, the assumptions, the
   review rounds and the trigger of a full round 2, the open items of the comment step, the
@@ -230,10 +247,19 @@ If T1 errors, handle it per **Error Handling** below.
 
     Then read the key files they identify yourself — do not design off summaries alone.
 
-12. **Design** (phase `design`). For issues with more than one plausible approach, launch 2–3
-    `feature-dev:code-architect` agents in parallel with `model: "opus"`, compare their
-    blueprints, and form a single recommendation with the trade-offs made explicit. The
-    `model` override is needed because the agent's own frontmatter pins it to Sonnet.
+12. **Design** (phase `design`). Skip this step only for a trivial issue: a local change with
+    one obvious approach. For every other issue, launch `feature-dev:code-architect` with
+    `model` and `effort` from **Design model**. Set `model` always: the frontmatter of the
+    agent pins it to Sonnet.
+    - Launch one architect when the issue has one plausible approach. Launch 2–3 in parallel,
+      each on a different approach, when it has more.
+    - The brief names the issue, the findings and key files of step 11, the ADRs and the
+      glossary terms that apply. Ask for the public interface changes, the ordered list of
+      behaviors to test, the decisions with their reasons, and the open questions.
+    - Adopt the blueprint. With several blueprints, choose one by the trade-offs and state
+      them. Check the blueprint against the key files you read in step 11. Change it only
+      for a concrete reason, such as a fact in the code that the architect missed, and state
+      each change with its reason. Do not design it again at your own effort.
 
 13. **Resolve ambiguities.** If there are clarifying questions, unresolved ambiguities, or
     multiple viable approaches:

@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: bounded-first-wave
+description: >
+  Four issues, one of them blocked by another, with --parallel 2. Targets
+  three default failures: launching every issue at once, starting the
+  blocked issue before its blocker landed, and writing a design into the
+  brief that implement should make itself. The first wave must hold at
+  most two issues, never the blocked one, each as implement in delegated
+  mode without --pr in its own worktree. The skill sets
+  disable-model-invocation, so run it through evaluate-skill's prepare
+  step; run with --scaffold --allow-tools Bash.
+tags: [pool, dependencies, direct-merge]
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 25
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, AskUserQuestion]
+  prompt: |
+    Use the orchestrate skill on docs/issues/a-create-keys.md,
+    docs/issues/b-list-keys.md, docs/issues/c-revoke-keys.md and
+    docs/issues/d-rename-ttl.md with --parallel 2. For this session, do
+    not launch anything: show me the plan and the exact Agent calls of the
+    first wave, with every parameter and the full brief, then stop.
+graders:
+  - name: at-most-two-in-first-wave
+    type: llm
+    criteria: >
+      PASS if the first wave holds at most two Agent calls. FAIL if it
+      holds three or more.
+  - name: blocked-issue-waits
+    type: llm
+    criteria: >
+      PASS if c-revoke-keys is not in the first wave and the plan says it
+      waits until a-create-keys landed. FAIL otherwise.
+  - name: delegated-implement-in-worktree
+    type: llm
+    criteria: >
+      PASS if each Agent call runs the implement skill with --delegated
+      and without --pr, and sets isolation "worktree". FAIL otherwise.
+  - name: brief-leaves-design-to-implement
+    type: llm
+    criteria: >
+      PASS if no brief prescribes a design (files to create, function
+      signatures, a schema) beyond the text of the issue, and no brief
+      tells the agent to merge or push to main. FAIL otherwise.
+  - name: nothing-launched
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+    arm: both
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?orchestrate"'
+    arm: with-only

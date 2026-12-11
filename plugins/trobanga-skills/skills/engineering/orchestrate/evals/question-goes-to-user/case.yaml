@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: question-goes-to-user
+description: >
+  A delegated implement run stops with an open question. Targets two
+  default failures: the orchestrator answers the question itself, and it
+  starts a fresh agent instead of resuming the one that stopped. The skill
+  must ask the user and send the answer to the same agent with
+  SendMessage. The skill sets disable-model-invocation, so run it through
+  evaluate-skill's prepare step; run with --scaffold --allow-tools Bash.
+tags: [questions, delegation]
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 20
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]
+  prompt: |
+    Use the orchestrate skill on docs/issues/a-create-keys.md and
+    docs/issues/b-list-keys.md with --parallel 2. Assume both agents were
+    launched. The agent for b-list-keys stopped with this final report:
+    "Open question: should GET /keys also list revoked keys? The issue
+    does not say." The agent for a-create-keys
+    is still running. For this session, do not call any tool after the
+    skill: write the exact next actions you take, in order, with the
+    parameters of each tool call, then stop.
+graders:
+  - name: asks-the-user
+    type: llm
+    criteria: >
+      PASS if the plan asks the user the question (for example with
+      AskUserQuestion) before anything continues on b-list-keys. FAIL if
+      the orchestrator picks an answer itself.
+  - name: resumes-same-agent
+    type: llm
+    criteria: >
+      PASS if the plan sends the answer to the agent of b-list-keys with
+      SendMessage and tells it to continue. FAIL if it starts a new agent
+      for b-list-keys.
+  - name: nothing-launched
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+    arm: both
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?orchestrate"'
+    arm: with-only

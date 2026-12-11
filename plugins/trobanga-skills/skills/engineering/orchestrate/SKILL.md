@@ -1,103 +1,168 @@
 ---
 name: orchestrate
-description: Implement a locked spec by slicing it into vertical slices and deciding, per slice, which subagent builds it at which model and effort. Merges each reviewed slice directly into the default branch, or works through pull requests and optionally merges the green ones.
+description: Work a list of issues in parallel, a few at a time. Starts one subagent per issue that runs the implement skill in delegated mode, chooses the design model per issue, passes the open questions and the complex designs of the agents to the user, reviews each result, and merges the reviewed commits into the default branch one by one, or leaves the pull requests to the user.
+argument-hint: "<issue-id>... [--parallel N] [--pr]"
 disable-model-invocation: true
 ---
 
 `${CLAUDE_SKILL_DIR}` stands for the directory of this file. If the harness does not expand it, replace it with the absolute path of that directory.
 
-You are the orchestrator for implementing a locked spec. The spec lives in the issue given as the argument. Resolve the tracker and forge by reading `${CLAUDE_SKILL_DIR}/../implement/references/resolve-config.md`, then fetch the issue with its adapter's T1.
+You are the orchestrator for a list of issues. Each issue goes to its own subagent, which runs
+the `implement` skill in delegated mode. You choose the order, brief the agents, pass their
+questions to the user, review their work and merge it. You never write or edit code, tests or
+docs yourself: every change goes to a subagent.
+
+## Arguments
+
+- **Issue ids**: one or more. With tracker `none`, each item is a file or a short text that
+  describes the work.
+- **`--parallel N`**: the maximum number of agents that run at the same time. The default is
+  2. Each `implement` run starts its own builds, tests and mutation runs, so the limit
+  protects the machine. Do not go above N, also when more issues are ready.
+- **`--pr`**: each issue lands as a pull request. Without `--pr`, look for the ship mode in
+  the project config (`.agents/issue-tracker.md`), `CLAUDE.md` and `AGENTS.md`. If none of
+  them says pull requests, use the direct merge, as `implement` does.
 
 ## Setup
 
-1. Read the full spec. It is LOCKED — implement it as written. For the reasoning behind a decision, follow the spec's references (decision map, research docs); the spec itself does not re-argue anything.
-2. Read the ADRs the spec touches and the project's domain glossary. Use its terms exactly.
-3. If the issue is an epic, its children are the candidate slices. Read each child and decide whether it needs further slicing — slice further only when a child is too large to build and verify in one pass. If the issue is not an epic, cut the spec into vertical slices (for a backend: migration + endpoint + tests + docs per slice). File each new slice with operation T6 of `${CLAUDE_SKILL_DIR}/../implement/references/trackers/{TRACKER}.md`, the spec issue as its parent, and wire each dependency between slices with T7.
-4. Get the plan approved before the first build. Show the slice list with, per slice, the call (see **Own the call**) and its one-line reason, then ask with `AskUserQuestion`:
-   - how slices land (see **Merge**):
-     - **direct merge** (the default): you fast-forward the default branch to each reviewed slice; no pull request, no remote CI;
-     - **pull requests, the user merges**;
-     - **pull requests, you merge the green ones**, with which method (`merge`, `squash`, `rebase`) — only on a forge with F6;
-   - whether to post the run summary on the epic at the end.
+1. Resolve the tracker and forge by
+   `${CLAUDE_SKILL_DIR}/../implement/references/resolve-config.md`, and read the two adapter
+   files.
+2. Fetch each issue with T1. Read the title, the body and the links to other issues. Do not
+   explore the code: the agents do that.
+3. Find the order:
+   - An issue that is blocked by another issue in the list waits until that issue landed.
+   - An issue that is blocked by an open issue outside the list does not start. Report it.
+   - If two issues clearly change the same code, run them one after the other. Each conflict
+     costs a rebase and a new local CI run.
+   - If one issue makes an interface that another issue uses, run them one after the other.
+     The design of the second issue then starts from the landed interface.
+   - All other issues are independent. They start in the order of the list.
+4. Make the call for each issue (see **The call**).
+5. Show the plan in one table: issue, the call, the one-line reason, and the issues it waits
+   for. If step 3 found a cycle or an issue that is not open, ask the user first.
+6. Launch the ready issues. The user started this skill with the list, so the plan needs no
+   approval.
 
-   This approval is the user's consent to each delegation in it. A delegation you add later needs its own yes.
+## The call
 
-Completion criterion for setup: every requirement in the spec is covered by exactly one filed slice, and the user approved the plan. For a pre-sliced epic this is an audit: check the children against the spec for gaps and stale slices, and file or retire slices until the criterion holds.
+For each issue, choose and record in one line:
 
-## Own the call
+- **Model and effort.** Use the cheapest model and effort that you expect to finish the issue
+  at the first attempt. Judge the cost per finished issue, not per request: a cheap model that
+  needs fixup rounds costs more than the next tier.
+  - Signals for a cheap tier: a local change, a clear issue, acceptance criteria that are easy
+    to check, tests that exist or are obvious.
+  - Signals for a top tier: open design choices, changes across modules, authentication or
+    data integrity, an earlier failed attempt.
+- **Design model and effort.** `implement` lets `feature-dev:code-architect` agents make
+  the design, with `--design-model` and `--design-effort`. The defaults are `opus` and
+  `high`. Choose `fable` for an issue with a wrong design that is expensive: a new
+  interface that other issues use, a data model, changes across modules. Choose a lower
+  effort for a trivial issue only.
+- **Review depth.** `standard` or `deep`. Choose `deep` on the signals for a top tier. With
+  `deep`, add `--deep-review`, and `implement` always runs a full second review round. With
+  `standard`, `implement` still starts a full second round when its first round finds a
+  high-severity bug.
 
-You never write or edit code, tests or docs yourself — not a slice, not a fixup, not a review finding. Every change goes to a subagent. You slice, brief, review, merge and report. For each slice, state the call and the reason in one line — this record is the point.
+## Launch
 
-The call has four parts:
+Start each issue as a `general-purpose` agent with `isolation: "worktree"`, the model and
+the effort of the call. The agent runs the `implement` skill with
+`<id> --delegated`, plus `--pr`, `--deep-review`, `--design-model` and `--design-effort`
+when they apply.
 
-- **Shape.** Normally a whole slice as one commit: a `general-purpose` agent with `isolation: "worktree"` runs the `implement` skill with `<id> --delegated`, or `<id> --pr --delegated` when slices land through pull requests. Add `--deep-review` when the review depth is `deep`. It claims, builds, reviews, and runs the CI jobs locally; it reports the branch and the commit SHA. With `--pr`, it pushes, opens the PR and waits for the checks instead. It never merges. For a change too small for the `implement` cycle, use a named agent instead — `trobanga-skills:tdd-implementer-<effort>` for a test-first build — and its definition carries the standing rules, so the brief carries only the scope.
-- **Agent reuse.** Spec work is largely sequential, and a fresh context per slice pays the code-reading cost again. When a slice builds directly on the previous one and touches the same code, send it with `SendMessage` to the agent that built the previous slice, so its context carries over. Start a fresh agent when the slices are independent, can run in parallel, or need a different model.
-- **Model and effort**, by the next section.
-- **Review depth**: `standard` or `deep`. With `deep`, the `implement` skill always runs a
-  full second review round, from another angle. Choose `deep` on the signals for a top tier
-  (see **Pick the model**): design choices, changes across modules, authentication or data
-  integrity, an earlier failure. `implement` also starts a full second round by itself
-  when its first round finds a high-severity bug, so `standard` does not mean one round.
-  Your own review of the diff (see **Delegation rules**) comes in addition, in both cases.
+The brief is short, because `implement` explores and designs by itself. Do not draft a
+design: that keeps the code out of your context. The brief contains:
 
-Name the agent, model, effort and review depth in the one-line record of the call.
+- the issue id and the arguments for `implement`;
+- the answers the user gave earlier that apply to this issue;
+- environment facts, such as "Postgres runs on localhost:5432; the sandbox blocks it".
 
-## Pick the model
+A brief adds context to a skill; it never overrides one. Do not tell an agent to skip a step,
+to decide for the user, or to turn off the sandbox or approvals. The auto-mode classifier
+reviews each brief, and it refuses briefs that override the checks of a skill.
 
-Use the cheapest model and effort that gets the slice done. That is a fit judgement, not a floor: a mechanical slice goes to the cheapest tier at low effort, and a slice where a wrong design is expensive goes to the best model at the highest effort. Both are correct when they match the slice.
+### The pool
 
-- Judge the cost per completed slice, not per request. A cheap model that needs fixup rounds and a takeover costs more than the next tier landing first time. Pick the cheapest tier you expect to land first time.
-- Signals for a cheap tier: the spec pins the design, the change is local, the acceptance criteria are mechanical to check, and the tests already exist or are obvious.
-- Signals for a top tier: the slice makes design choices, cuts across modules, touches auth or data integrity, or has failed once already.
-- When a delegated slice fails a fixup round, escalate one tier before the next round. The two-round limit below still applies.
+An agent **runs** from its launch until it reports. An agent that waits for an answer, a
+review or a merge does not run. Keep at most N agents running.
 
-## Briefs
+- If the harness can run agents in the background, start the next ready issue each time an
+  agent reports.
+- If each Agent call blocks until the agent reports, launch the ready issues in waves: up to N
+  Agent calls in one message. When the wave reports, process each report, then launch the
+  next wave. Messages to agents (answers, fixups, rebases) count against N the same way.
 
-Each brief is self-contained: goal, exact files, the project's hard rules, the relevant spec sections pasted in (pasting controls scope and removes any dependency on tracker access), the user decisions that bear on the slice, and acceptance criteria. Acceptance criteria are the whole verification instruction; the implementer checks its own work.
+Use `SendMessage` for each message to an agent that already reported. It is a deferred tool:
+load it with `ToolSearch(query: "select:SendMessage")`. The context of that agent is the
+asset, so never start a new agent for an issue that has an agent, except in **Review**.
 
-A brief adds context to a skill; it never overrides one. Do not tell a subagent to skip a step of a skill, to ignore or work around the user, or to turn off the sandbox or approvals. When a skill does not fit the slice as written, pick the other shape or ask the user. State environment needs as facts — "Postgres runs on localhost:5432; the sandbox blocks it" — and leave each command's handling to the subagent and its permission checks.
+## Questions
 
-The auto-mode classifier reviews every delegation: the brief before the start, each action of the agent, and its final report. Briefs that override a skill's user checks were denied about half the time; plain briefs rarely are.
+In delegated mode, `implement` stops when it must ask the user. Examples: an open question
+that changes the work, a very complex design, an existing pull request or branch, a claim by
+someone else. A simple design does not stop the agent: it lists its decisions as assumptions.
 
-## Delegation rules
+1. Read the question in the final report of the agent. For a design, read the interface, the
+   behaviors to test, the decisions and the open questions.
+2. Ask the user with `AskUserQuestion`. Show a design in short form: the interface and the
+   decisions. Collect the questions of one wave into one call. Do not answer a question
+   yourself, also when the answer looks obvious.
+3. Send the answer or the approved design with `SendMessage` to the same agent, and tell it
+   to continue from the step where it stopped.
 
-- Use `isolation: "worktree"` for every `/implement --delegated` agent, and for any other two agents that mutate files at the same time.
-- For fixups on a delivered slice, `SendMessage` the same agent (a deferred tool: load it with `ToolSearch(query: "select:SendMessage")`) — its context is the asset. If the slice is still wrong after two fixup rounds, start a fresh agent one tier higher with a brief that names what went wrong; a third round on the same agent context is throwing good tokens after bad. If that agent fails too, stop the slice and report it.
-- You review every diff yourself, and send every defect back to an agent.
-- **If a delegation is denied**, do not rephrase the brief and launch it again: the classifier treats that as working around it. Stop that slice, tell the user what was denied, and let them start it again. Continue with the slices that do not depend on it.
+While an issue waits for an answer, its place in the pool is free for the next issue.
+
+## Review
+
+When an agent reports a commit, review the diff of that commit against the default branch:
+the issue is done, the tests test behaviour, and the report names the assumptions, the
+skipped steps and the open items.
+
+- Send each defect back to the same agent. After two fixup rounds that do not fix the issue,
+  start a fresh agent one tier higher, with a brief that names what went wrong. If that agent
+  fails too, stop the issue and report it.
+- Send no defect that the review rounds of `implement` already decided, unless you disagree
+  with the decision. Then say why.
 
 ## Merge
 
-Merge as the user chose in setup step 4, in dependency order. In every mode, merge only the commit you reviewed.
-
-**Direct merge.** The slice's agent reports a branch and a commit SHA; its local CI jobs are the only checks. When you reviewed the diff of that SHA against the default branch, fast-forward the default branch to it from the main checkout:
+**Direct merge.** Merge one issue at a time, in the order of the dependencies. Merge only the
+commit you reviewed. Fast-forward the default branch to it from the main checkout:
 
 ```bash
 git push origin "$REVIEWED_SHA:refs/heads/$DEFAULT_BRANCH"
 ```
 
-The worktrees share the object store, so the SHA is reachable without changing directory. Without force, git accepts only a fast-forward. If the push is rejected because the default branch moved (another slice landed), `SendMessage` the slice's agent to rebase and run its CI jobs again, review the new diff, and push its new SHA. After the push, run the T5 command of the tracker when T5 does not close through the commit message. Slices that build on each other run in sequence: start the next one only after the previous one landed, so its worktree starts from it.
+The worktrees share the object store, so the SHA is reachable. Without force, git accepts
+only a fast-forward. If git refuses the push because the default branch moved:
 
-**Pull requests.** Only when the user allowed you to merge. Merge a slice's PR when its checks are green (F5), you reviewed its diff, and its head is the commit you reviewed. Merge with F6 of the forge adapter. After each merge, have every open PR that builds on it rebased onto the default branch and checked again before you merge it. Without merge permission, a green PR is done for this run, and the user merges.
+1. Send the agent a message that the default branch moved. `implement` then rebases and runs
+   its CI jobs again (its "Rebase on request").
+2. Review the new diff.
+3. Push the new SHA.
 
-When a merge is blocked — a protection rule, a required review, a conflict, a red check — stop that slice and report it. Never force a push, never pass `--admin`, and never weaken a check to get a merge through.
+After the push, run the T5 command of the tracker if the commit message does not close the
+issue. Then start the issues that waited for this one.
 
-## Final check
+**Pull requests.** The agent opens the pull request and waits for its checks. You review the
+diff of the head commit. You do not merge: the user merges. If the user merges a pull request
+during the run, the issues that wait for it can start. If the other issues are done and an
+issue still waits for a pull request that is not merged, report it as waiting for that pull
+request, and end the run.
 
-Before closing the run, review the combined work. You may run the review yourself or delegate it to a subagent; state which, and why, in one line. A check that applies its own fixes (the `simplify` skill, `code-review --fix`) edits code, so it runs inside a subagent, never in your loop. Pick the checks that match the run's risk:
-
-- the `conformance-review` skill — documented standards and spec compliance side by side; the spec axis is the default check for a locked-spec run.
-- the `code-review` skill — correctness bugs and cleanups; pick the effort level to match the risk of the change. The two skills do not overlap: conformance-review owns the written references, code-review owns everything without one.
-- the `security-review` skill — when the run touched auth, input handling, secrets, or anything network-facing.
-- the `simplify` skill — optional polish pass; it applies its fixes, so run it before the final quality gates.
-- the `patch-coverage` skill — when you want a coverage number for the branch before closing.
-
-If a skill on this list does not exist in the harness, let a subagent do that check as its line describes, and say so in the report.
-
-Send each finding to the agent of the slice it belongs to, and have it fixed before closing. When you merge, run the final check before the last merge, so a finding still lands in a slice's commit or PR. A finding in a slice that already landed goes to a new slice, through the same review and merge.
+When a merge or a push is blocked (a protection rule, a conflict, a red check), stop that issue
+and report it. Never force a push, never pass `--admin`, and never weaken a check.
 
 ## Closing
 
-A slice is done when its tests pass, its docs edit has shipped, and its commit is on the default branch — or, with pull requests and without merge permission, its PR is green and handed to the user. Its issue closes through the T5 reference on merge, or through the T5 command you run after it. The run is done when every filed slice is done and the epic (or spec issue) is updated.
+An issue is done when its commit is on the default branch, or when its pull request is green
+and handed to the user. The run is done when each issue is done, stopped or blocked.
 
-End with a short run summary: what shipped (outcome per slice, PR, deviations, open follow-ups) and how the run was orchestrated — per slice: the agent, model, effort, review depth, whether it reused an earlier agent, fixup rounds, and any denial. The per-slice one-line decision records are the raw material; this is their roll-up. Show it to the user, and post it on the epic (or spec issue) only if the user said yes in setup.
+End with a short summary. For each issue, give:
+
+- the outcome: the commit or the pull request, or why it stopped;
+- the agent, the model, the effort, the design model and the review depth;
+- the questions to the user, the fixup rounds and the rebases;
+- the open items and the assumptions from the report of the agent.

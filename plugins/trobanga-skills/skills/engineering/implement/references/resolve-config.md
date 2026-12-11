@@ -52,4 +52,4 @@ Each resolved value names an adapter file beside this one. Read the one your ski
   use. The beads adapter has no T8.
 - `forges/{FORGE}.md` — operations **F1** (default branch) to **F4** (review the pull request),
   which `implement` uses (F2–F4 only with `--pr`), **F5** (wait for the checks), which its delegated mode uses, and
-  **F6** (merge), which `orchestrate` uses.
+  **F6** (merge), which no skill uses at the moment.

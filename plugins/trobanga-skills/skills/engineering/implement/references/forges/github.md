@@ -3,7 +3,7 @@
 Requires `gh`, authenticated. Check with `gh auth status`.
 
 F2–F5 apply to `implement --pr`; the default direct merge of `implement` (its Phase 5A) needs
-only F1. F6 merges a pull request for `orchestrate`.
+only F1. F6 merges a pull request; no skill uses it at the moment.
 
 When the repo has several remotes, or `gh` picks the wrong one, add `--repo owner/name` to
 every command. Put that value in `.agents/issue-tracker.md`.
@@ -66,7 +66,7 @@ that no CI ran.
 
 ## F6 — Merge the pull request
 
-Only a caller that the user allowed to merge runs this (`orchestrate`). Merge with the method
+Only a caller that the user allowed to merge runs this. Merge with the method
 the user chose, and pin the commit that was reviewed, so a later push cannot slip in:
 
 ```bash

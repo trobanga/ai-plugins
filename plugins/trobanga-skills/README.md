@@ -49,7 +49,7 @@ The plugin installs no hooks.
 | `reverse-engineer-anything` | Reverse engineers binaries, managed code, Electron apps, firmware and browser targets with REA. |
 | `cut-release` | Cuts a release: chooses the semantic version from the commits, runs the gates, bumps, tags and pushes. Asks only before a major release. |
 | `setup-project` | Records the project's issue tracker, forge and branch format so the other skills stop guessing. |
-| `orchestrate` | Slices a locked spec into vertical slices, decides per slice whether to delegate, and merges each reviewed slice directly or through PRs. |
+| `orchestrate` | Works a list of issues in parallel, a few at a time: one `implement` subagent per issue, the design model chosen per issue, questions and complex designs passed to the user, each result reviewed, then merged one by one or left as a PR. |
 | `wayfinder` | Maps work too large for one session as a set of decision tickets. |
 | `to-spec` | Turns the current conversation into a spec and files it in the issue tracker. |
 | `to-tickets` | Breaks a plan into tracer-bullet tickets. |
