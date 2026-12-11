@@ -10,7 +10,7 @@ description: >
 tags: [rewrite]
 execution:
   max_turns: 6
-  allowed_tools: [Skill]
+  allowed_tools: [Skill, Read]
   prompt: |
     Use the ste skill. Then rewrite this runbook paragraph:
 

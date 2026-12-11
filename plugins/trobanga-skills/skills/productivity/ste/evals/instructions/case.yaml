@@ -10,7 +10,7 @@ description: >
 tags: [register]
 execution:
   max_turns: 6
-  allowed_tools: [Skill]
+  allowed_tools: [Skill, Read]
   prompt: |
     Use the ste skill. Then explain to our new operators, who read English
     as a second language, how to replace the expiring TLS certificate on our

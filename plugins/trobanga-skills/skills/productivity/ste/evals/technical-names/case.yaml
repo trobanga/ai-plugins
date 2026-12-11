@@ -11,7 +11,7 @@ description: >
 tags: [technical-names]
 execution:
   max_turns: 6
-  allowed_tools: [Skill]
+  allowed_tools: [Skill, Read]
   prompt: |
     Use the ste skill. Then tell me what this error means and what I should
     do about it:
